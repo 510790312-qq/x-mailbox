@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import {
   checkBound,
   checkForUpdate,
+  filterAccounts,
   isAndroidApp,
   deleteAccount,
   deleteAccounts,
@@ -277,4 +278,17 @@ test("isAndroidApp detects the Android clipboard bridge", () => {
   } finally {
     delete globalThis.AndroidClipboard;
   }
+});
+
+test("filterAccounts supports bound and invalid navigation filters", () => {
+  const accounts = [
+    { email: "a@outlook.com", bound: true, tokenValid: true },
+    { email: "b@outlook.com", bound: false, tokenValid: false },
+    { email: "c@126.com", bound: true, tokenValid: false },
+  ];
+  expect(filterAccounts(accounts).map((a) => a.email)).toHaveLength(3);
+  expect(filterAccounts(accounts, { boundOnly: true }).map((a) => a.email))
+    .toEqual(["a@outlook.com", "c@126.com"]);
+  expect(filterAccounts(accounts, { invalidOnly: true }).map((a) => a.email))
+    .toEqual(["b@outlook.com", "c@126.com"]);
 });

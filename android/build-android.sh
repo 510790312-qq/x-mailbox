@@ -19,7 +19,7 @@ fi
 find "$PY_DIR/mail_manager" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$PY_DIR/mail_manager" -name '*.pyc' -delete
 # Android version marker in the UI.
-sed -i -E 's/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 1.2（2026-12-21c）/' \
+sed -i -E 's/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 1.3（2026-12-21d）/' \
   "$PY_DIR/mail_manager/static/index.html"
 
 export JAVA_HOME="$BUILD_DIR/jdk"

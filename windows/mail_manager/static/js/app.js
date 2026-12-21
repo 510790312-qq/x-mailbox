@@ -338,6 +338,21 @@ export async function loadAccounts({ api, state }) {
 }
 
 
+export function filterAccounts(accounts, {
+  boundOnly = false,
+  invalidOnly = false,
+  providerFilter = "",
+  query = "",
+} = {}) {
+  const needle = query.trim().toLocaleLowerCase();
+  return accounts.filter((account) => (
+    (!boundOnly || account.bound)
+    && (!invalidOnly || !account.tokenValid)
+    && matchesProviderFilter(account, providerFilter)
+    && (!needle || account.email.toLocaleLowerCase().includes(needle))
+  ));
+}
+
 export function isAndroidApp() {
   return typeof globalThis.AndroidClipboard?.copy === "function";
 }
@@ -448,6 +463,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const refreshingIds = new Set();
   let refreshAllRunning = false;
   let boundOnly = false;
+  let invalidOnly = false;
   let providerFilter = "";
   let deletingInvalid = false;
   let authEpoch = 0;
@@ -520,6 +536,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     refreshingIds.clear();
     refreshAllRunning = false;
     boundOnly = false;
+    invalidOnly = false;
     providerFilter = "";
     deletingInvalid = false;
     state.setAccounts([]);
@@ -540,12 +557,12 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   }
 
   function filteredAccounts() {
-    const query = search.value.trim().toLocaleLowerCase();
-    return state.accounts.filter((account) => (
-      (!boundOnly || account.bound)
-      && matchesProviderFilter(account, providerFilter)
-      && (!query || account.email.toLocaleLowerCase().includes(query))
-    ));
+    return filterAccounts(state.accounts, {
+      boundOnly,
+      invalidOnly,
+      providerFilter,
+      query: search.value,
+    });
   }
 
   function renderAccounts() {
@@ -561,7 +578,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       refreshingIds,
       providerFilter
         ? `暂无 ${PROVIDER_FILTERS[providerFilter].label} 邮箱`
-        : boundOnly ? "暂无已经绑定的邮箱" : "没有匹配的账号",
+        : invalidOnly ? "暂无令牌失效的邮箱"
+          : boundOnly ? "暂无已经绑定的邮箱" : "没有匹配的账号",
     );
     if (emailPageCount) {
       emailPageCount.textContent = `（本页 ${pagination.items.length} 个）`;
@@ -585,7 +603,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         countNode.textContent = String(count);
       }
       const isActive = key === ""
-        ? providerFilter === "" && !boundOnly
+        ? providerFilter === "" && !boundOnly && !invalidOnly
         : providerFilter === key;
       button.classList.toggle("is-active", isActive);
       button.setAttribute("aria-pressed", String(isActive));
@@ -685,26 +703,33 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       item.addEventListener("click", () => {
         const name = item.dataset.nav;
         setActiveNav(name);
-        if (name === "accounts") {
+        if (name === "all") {
           boundOnly = false;
+          invalidOnly = false;
+          providerFilter = "";
           page = 1;
           renderAccounts();
           doc.defaultView?.scrollTo({ top: 0, behavior: "smooth" });
         } else if (name === "bound") {
           boundOnly = true;
+          invalidOnly = false;
           page = 1;
           renderAccounts();
           doc.querySelector(".panel")?.scrollIntoView({ behavior: "smooth" });
-        } else if (name === "import") {
-          showDialog(importDialog);
-        } else if (name === "settings" && settingsDialog) {
+        } else if (name === "invalid") {
+          invalidOnly = true;
+          boundOnly = false;
+          page = 1;
+          renderAccounts();
+          doc.querySelector(".panel")?.scrollIntoView({ behavior: "smooth" });
+        } else if (name === "mine" && settingsDialog) {
           showDialog(settingsDialog);
         }
       });
     }
     for (const dialog of [importDialog, settingsDialog]) {
       dialog?.addEventListener("close", () => {
-        setActiveNav(boundOnly ? "bound" : "accounts");
+        setActiveNav(invalidOnly ? "invalid" : boundOnly ? "bound" : "all");
       });
     }
     const delegate = (fromId, toId) => {
@@ -713,6 +738,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         doc.querySelector(toId)?.click();
       });
     };
+    delegate("#settings-import", "#open-import");
     delegate("#settings-check-update", "#check-update");
     delegate("#settings-google", "#open-google-settings");
     delegate("#settings-random-unbound", "#random-unbound");
@@ -1200,10 +1226,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
 
   function showAllAccounts() {
-    if (!boundOnly && !providerFilter) {
+    if (!boundOnly && !invalidOnly && !providerFilter) {
       return;
     }
     boundOnly = false;
+    invalidOnly = false;
     providerFilter = "";
     page = 1;
     renderAccounts();
@@ -1212,6 +1239,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
 
   function toggleBoundOnly() {
     boundOnly = !boundOnly;
+    invalidOnly = false;
     page = 1;
     renderAccounts();
     if (boundOnly) {
