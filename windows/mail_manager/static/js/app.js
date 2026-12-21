@@ -923,6 +923,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       navDragMoved = false;
       navDragIndex = navIndexFromEvent(event);
       bottomNav.setPointerCapture?.(event.pointerId);
+      bottomNav.classList.add("is-pressing");
     });
     bottomNav.addEventListener("pointermove", (event) => {
       if (navDragIndex === null || !(event.buttons & 1)) return;
@@ -947,6 +948,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       const index = navDragIndex;
       navDragIndex = null;
       bottomNav.classList.remove("is-dragging");
+      bottomNav.classList.remove("is-pressing");
       if (navDragMoved) {
         selectNav(bottomNavItems[index].dataset.nav);
         setTimeout(() => { navDragMoved = false; }, 50);
