@@ -216,7 +216,11 @@ public class NativeNavView extends View {
             shader.setFloatUniform("chromaticAberration", 0.6f);
             paint.setShader(shader);
             paint.setColor(Color.WHITE);
+            // Slider drives how much of the refracted backdrop shows:
+            // 30% = almost fully clear, 100% = solid glass.
+            paint.setAlpha(Math.round(40 + (alphaPercent - 30) / 70f * 215f));
             canvas.drawRoundRect(bar, barRadius, barRadius, paint);
+            paint.setAlpha(255);
             paint.setShader(null);
         }
         int tintAlpha = Math.round((alphaPercent - 30) / 70f * 72f);

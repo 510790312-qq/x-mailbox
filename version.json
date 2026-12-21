@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21n",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-13/x-mailbox-windows-setup-v33.exe",
-    "notes": "导航栏背景更透明；修复滚动卡顿与背景残影（按需刷新折射背景）。",
-    "size": 13314084,
-    "sha256": "e8379f42eb3a3407e29236c9034c5a7580f9c0d13d0aee7773c79460cf94cd2f"
+    "version": "2026-12-21o",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-14/x-mailbox-windows-setup-v34.exe",
+    "notes": "导航栏透明度真正生效：滑杆直接控制折射背景的显现程度，30% 近乎全透明。",
+    "size": 13314467,
+    "sha256": "5a8a6e5b28c4c0ae1bfaa0914884c9cfa3c15b3aca816175450f23553892d6f5"
   },
   "android": {
-    "version": "1.6.7",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-13/x-mailbox-android-1.6.7.apk",
-    "notes": "导航栏背景更透明；修复滚动卡顿与背景残影（按需刷新折射背景）。",
+    "version": "1.6.8",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-14/x-mailbox-android-1.6.8.apk",
+    "notes": "导航栏透明度真正生效：滑杆直接控制折射背景的显现程度，30% 近乎全透明。",
     "size": 38422141,
-    "sha256": "a7e75ed0259d009f59c243c852ec045208cbaa295636a5ced94efb2c5a506842"
+    "sha256": "c86e8b9656699983aceef7aa5414b5dd7ee7f3ab3f69d124b9d4040a85e1c5c1"
   }
 }
