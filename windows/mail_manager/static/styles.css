@@ -1106,3 +1106,25 @@ body.glass-frosted .bottom-nav {
 body.dark.glass-frosted .bottom-nav {
   background: rgb(28 32 30 / var(--nav-alpha, 75%)) !important;
 }
+
+/* Real refraction via SVG displacement on the backdrop */
+body.glass-liquid .bottom-nav {
+  background: rgb(255 255 255 / calc(var(--nav-alpha, 75%) * .45)) !important;
+  backdrop-filter: url("#liquid-refraction") saturate(1.9) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(3px) saturate(1.9) brightness(1.08) !important;
+}
+body.dark.glass-liquid .bottom-nav {
+  background: rgb(20 24 22 / calc(var(--nav-alpha, 75%) * .55)) !important;
+}
+body.glass-liquid .bottom-nav-indicator {
+  backdrop-filter: url("#liquid-refraction") saturate(2.4) brightness(1.18) contrast(1.08) !important;
+  -webkit-backdrop-filter: blur(1px) saturate(2.4) brightness(1.18) !important;
+  box-shadow:
+    inset 0 2px 1px rgb(255 255 255 / 100%),
+    inset 0 -10px 16px rgb(255 255 255 / 40%),
+    inset 8px 0 16px rgb(255 255 255 / 34%),
+    inset -8px 0 16px rgb(255 255 255 / 34%),
+    inset 2px 0 0 rgb(255 90 90 / 28%),
+    inset -2px 0 0 rgb(90 160 255 / 28%),
+    0 10px 24px rgb(11 60 45 / 22%);
+}
