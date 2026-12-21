@@ -835,3 +835,143 @@ body.dark .hero-panel {
 .theme-dot[data-theme-color="#c9362b"] { background: #c9362b; }
 .theme-dot[data-theme-color="#7c5cbf"] { background: #7c5cbf; }
 .theme-dot.is-active { box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 4px currentColor; }
+
+/* MicMask SoftGlassBottomBar, exact parameters:
+   height 60, max-width 420, horizontal padding 24 (page), bottom 12,
+   bar padding 8, indicator inset 4, icon 24, label 11/13,
+   indicator primary 12% light / 20% dark, blur 24. */
+body.has-bottom-nav .app-shell { animation: none; }
+.bottom-nav {
+  width: min(420px, calc(100vw - 48px));
+  height: 60px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 0 8px;
+  border-radius: 999px;
+}
+.bottom-nav-indicator {
+  top: 4px; bottom: 4px; left: 8px;
+  width: calc((100% - 16px) / 4);
+  background: color-mix(in srgb, var(--leaf) 12%, transparent);
+  border: 0;
+  box-shadow: none;
+  transition: transform .5s cubic-bezier(.3, 1.25, .3, 1);
+}
+body.dark .bottom-nav-indicator {
+  background: color-mix(in srgb, var(--leaf) 20%, transparent);
+}
+.bottom-nav-item {
+  gap: 0;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 400;
+  color: var(--ink);
+  transition: color .16s ease, transform .15s ease;
+}
+.bottom-nav-item svg { width: 24px; height: 24px; }
+.bottom-nav-item.is-active { color: var(--leaf); font-weight: 500; }
+.bottom-nav-item.is-active svg { transform: none; }
+.bottom-nav-item:active { transform: scale(.88); }
+body.glass-liquid .bottom-nav,
+body.glass-frosted .bottom-nav {
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+}
+body.glass-liquid .bottom-nav-indicator,
+body.glass-frosted .bottom-nav-indicator {
+  background: color-mix(in srgb, var(--leaf) 12%, transparent);
+  border: 0;
+  box-shadow: none;
+}
+body.dark.glass-liquid .bottom-nav-indicator,
+body.dark.glass-frosted .bottom-nav-indicator {
+  background: color-mix(in srgb, var(--leaf) 20%, transparent);
+}
+
+/* Android account table: only 邮箱 + 验证码 */
+body.has-bottom-nav th:nth-child(1),
+body.has-bottom-nav td:nth-child(1),
+body.has-bottom-nav th:nth-child(3),
+body.has-bottom-nav td:nth-child(3),
+body.has-bottom-nav th:nth-child(4),
+body.has-bottom-nav td:nth-child(4),
+body.has-bottom-nav th:nth-child(6),
+body.has-bottom-nav td:nth-child(6) { display: none; }
+body.has-bottom-nav table { min-width: 0; width: 100%; }
+body.has-bottom-nav th:nth-child(5),
+body.has-bottom-nav td:nth-child(5) { text-align: right; }
+
+/* Update bottom sheet, per reference screenshot */
+.update-dialog {
+  width: min(560px, calc(100vw - 20px));
+  margin: auto auto 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--paper-light);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 35%);
+}
+.update-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.update-sheet { padding: 26px 24px 20px; }
+.update-icon {
+  display: grid;
+  place-items: center;
+  width: 58px; height: 58px;
+  border: 2px solid var(--leaf);
+  border-radius: 50%;
+  color: var(--leaf);
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+.update-sheet h2 { margin: 0 0 8px; font-size: 1.55rem; }
+.update-meta { margin: 0 0 14px; color: var(--ink-muted); line-height: 1.5; }
+.update-sheet h3 { margin: 14px 0 8px; font-size: 1.05rem; }
+.update-notes { margin: 0 0 20px; line-height: 1.65; white-space: pre-line; }
+.update-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(28 43 37 / 14%);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+#update-progress-bar {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--leaf);
+  transition: width .4s ease;
+}
+.update-primary, .update-secondary {
+  display: block;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.update-primary { background: var(--leaf); color: #fff; }
+.update-secondary { background: rgb(28 43 37 / 9%); color: var(--ink); }
+.update-ignore {
+  display: block;
+  margin: 2px auto 0;
+  border: 0;
+  background: transparent;
+  color: var(--leaf);
+  font-weight: 700;
+  padding: 8px;
+}
+body.dark .update-dialog { background: #171b19; }
+body.dark .update-secondary { background: rgb(255 255 255 / 10%); }
+
+/* Android table correction: 邮箱 / 验证码 / 标记绑定 / 刷新邮件 */
+body.has-bottom-nav th:nth-child(6),
+body.has-bottom-nav td:nth-child(6) { display: table-cell; }
+body.has-bottom-nav .account-actions [data-action="google-auth"],
+body.has-bottom-nav .account-actions [data-action="delete"] { display: none; }
+body.has-bottom-nav .account-actions { white-space: nowrap; }
+body.has-bottom-nav th:nth-child(5),
+body.has-bottom-nav td:nth-child(5) { text-align: left; }
+.bottom-nav { position: fixed; z-index: 999; }

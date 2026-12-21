@@ -57,6 +57,27 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Opens the downloaded update APK in the system installer. */
+    public class UpdateBridge {
+        @JavascriptInterface
+        public boolean install(String filename) {
+            try {
+                String name = new File(filename).getName();
+                Uri uri = Uri.parse(
+                        "content://com.freddy.xmailbox.updatefiles/" + name);
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(
+                        uri, "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -110,6 +131,7 @@ public class MainActivity extends Activity {
         });
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new ClipboardBridge(), "AndroidClipboard");
+        webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdate");
         root.addView(webView);
 
         final TextView status = new TextView(this);

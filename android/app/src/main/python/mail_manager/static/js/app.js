@@ -500,10 +500,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const importFile = doc.querySelector("#import-file");
   const refreshAllButton = doc.querySelector("#refresh-all-mail");
   const checkUpdateButton = doc.querySelector("#check-update");
-  const updateBanner = doc.querySelector("#update-banner");
-  const updateBannerText = doc.querySelector("#update-banner-text");
-  const updateDownloadLink = doc.querySelector("#update-download-link");
-  const updateBannerClose = doc.querySelector("#update-banner-close");
+  const updateDialog = doc.querySelector("#update-dialog");
   const bottomNav = doc.querySelector("#bottom-nav");
   const bottomNavItems = [...doc.querySelectorAll("[data-nav]")];
   const settingsView = doc.querySelector("#settings-view");
@@ -659,14 +656,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       lastUpdateResult = result;
       if (result.updateAvailable
         && (manual || uiSettings.dismissedUpdate !== result.latestVersion)) {
-        if (updateBanner && updateBannerText && updateDownloadLink) {
-          updateBannerText.textContent =
-            `发现新版本 ${result.latestVersion}（当前 ${result.currentVersion}）`
-            + (result.notes ? `：${result.notes}` : "");
-          updateDownloadLink.href = result.downloadUrl || "#";
-          updateBanner.hidden = false;
-        }
-        setStatus(status, `发现新版本 ${result.latestVersion}，可点击上方下载`, "success");
+        showUpdateDialog(result);
       } else if (manual) {
         setStatus(
           status,
@@ -686,13 +676,97 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   checkUpdateButton?.addEventListener("click", () => {
     runUpdateCheck({ manual: true });
   });
-  updateBannerClose?.addEventListener("click", () => {
-    if (updateBanner) {
-      updateBanner.hidden = true;
-    }
+  let updateDownloading = false;
+  function showUpdateDialog(result) {
+    if (!updateDialog) return;
+    doc.querySelector("#update-title").textContent =
+      `发现新版本 ${result.latestVersion}`;
+    const sizeText = result.size
+      ? ` · 安装包 ${(result.size / 1048576).toFixed(1)} MB`
+      : "";
+    doc.querySelector("#update-meta").textContent =
+      `当前 ${result.currentVersion}${sizeText} · 直连 GitHub`
+      + (result.sha256 ? "（SHA-256 校验）" : "");
+    doc.querySelector("#update-notes").textContent =
+      result.notes || "本次更新包含功能改进与问题修复。";
+    doc.querySelector("#update-progress-wrap").hidden = true;
+    const start = doc.querySelector("#update-start");
+    start.textContent = "更新";
+    start.disabled = false;
+    doc.querySelector("#update-later").hidden = false;
+    doc.querySelector("#update-ignore").hidden = false;
+    showDialog(updateDialog);
+  }
+
+  doc.querySelector("#update-later")?.addEventListener("click", () => {
+    closeDialog(updateDialog);
+  });
+  doc.querySelector("#update-ignore")?.addEventListener("click", () => {
     if (lastUpdateResult?.latestVersion) {
       uiSettings.dismissedUpdate = lastUpdateResult.latestVersion;
       saveUiSettings();
+    }
+    closeDialog(updateDialog);
+  });
+  doc.querySelector("#update-start")?.addEventListener("click", async () => {
+    const start = doc.querySelector("#update-start");
+    if (updateDownloading) {
+      await api.post("/svc/download-update/cancel", {}).catch(() => {});
+      return;
+    }
+    if (!lastUpdateResult?.downloadUrl) return;
+    updateDownloading = true;
+    start.textContent = "取消下载";
+    doc.querySelector("#update-later").hidden = true;
+    doc.querySelector("#update-ignore").hidden = true;
+    const wrap = doc.querySelector("#update-progress-wrap");
+    const bar = doc.querySelector("#update-progress-bar");
+    const text = doc.querySelector("#update-progress-text");
+    wrap.hidden = false;
+    try {
+      await api.post("/svc/download-update", {
+        url: lastUpdateResult.downloadUrl,
+        sha256: lastUpdateResult.sha256 || "",
+      });
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const progress = await api.get("/svc/download-update/progress");
+        const total = progress.total || lastUpdateResult.size || 0;
+        const percent = total
+          ? Math.min(100, Math.round(progress.downloaded / total * 100))
+          : 0;
+        bar.style.width = `${percent}%`;
+        text.textContent = `正在下载 ${percent}%`;
+        if (progress.status === "done") {
+          text.textContent = "下载完成，正在打开安装包…";
+          if (typeof globalThis.AndroidUpdate?.install === "function"
+            && globalThis.AndroidUpdate.install(progress.filename || "")) {
+            break;
+          }
+          const link = doc.createElement("a");
+          link.href = "/svc/download-update/file";
+          link.download = progress.filename || "";
+          doc.body.append(link);
+          link.click();
+          link.remove();
+          break;
+        }
+        if (progress.status === "cancelled") {
+          text.textContent = "已取消下载";
+          break;
+        }
+        if (progress.status === "error") {
+          text.textContent = progress.error || "下载失败，请重试";
+          break;
+        }
+      }
+    } catch (error) {
+      text.textContent = errorMessage(error);
+    } finally {
+      updateDownloading = false;
+      start.textContent = "更新";
+      doc.querySelector("#update-later").hidden = false;
+      doc.querySelector("#update-ignore").hidden = false;
     }
   });
 
@@ -790,6 +864,10 @@ export function bootstrap(doc = document, api = new ApiClient()) {
 
   if (bottomNav && isAndroidApp()) {
     bottomNav.hidden = false;
+    // Move out of the dashboard: a transformed ancestor would break
+    // position:fixed, so the bar must hang directly off <body> to
+    // truly float above every page (including 设置).
+    doc.body?.append(bottomNav);
     doc.body?.classList.add("has-bottom-nav");
     if (doc.body) doc.body.dataset.navView = "all";
     function selectNav(name) {

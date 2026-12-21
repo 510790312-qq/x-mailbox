@@ -217,7 +217,14 @@ export function renderMailDetail(parent, message) {
 }
 
 
+let statusTimer = null;
 export function setStatus(target, message, tone = "neutral") {
   target.textContent = String(message || "");
   target.dataset.tone = tone;
+  clearTimeout(statusTimer);
+  if (message) {
+    statusTimer = setTimeout(() => {
+      target.textContent = "";
+    }, 2600);
+  }
 }

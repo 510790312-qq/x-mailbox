@@ -1,12 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21f",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-5/x-mailbox-windows-setup-v25.exe",
-    "notes": "更新提示可关闭"
+    "version": "2026-12-21g",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-6/x-mailbox-windows-setup-v26.exe",
+    "notes": "更新弹窗：发现新版本、更新内容、下载进度、稍后/忽略此版本；提示自动消失。",
+    "size": 13315448,
+    "sha256": "d26299faca371cdd75e905a23104365c7b7c3157779a7c491da2c57e9ad310da"
   },
   "android": {
-    "version": "1.5.0",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-5/x-mailbox-android-v6.apk",
-    "notes": "删顶部栏、状态栏避让、搜索区紧凑、导航可滑动选择、玻璃质感与主题色修复、深色海报黑色"
+    "version": "1.6.0",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-6/x-mailbox-android-v7.apk",
+    "notes": "导航栏按 MicMask 参数悬浮于所有界面；更新弹窗带下载进度并可直接安装；账号表只留邮箱、验证码、标记绑定、刷新邮件；提示自动消失。",
+    "size": 38422141,
+    "sha256": "69709eaa1f3d00513074a9e2a2d62e4d822da4aecc271bb5377efbc71bda7602"
   }
 }

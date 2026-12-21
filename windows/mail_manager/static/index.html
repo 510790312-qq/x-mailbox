@@ -25,7 +25,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">版本 2026-12-21f</p>
+      <p class="hint">版本 2026-12-21g</p>
     </section>
   </main>
 
@@ -42,11 +42,6 @@
         <button id="logout-button" class="button button-outline" type="button">退出</button>
       </div>
     </header>
-    <div id="update-banner" class="update-banner" hidden>
-      <span id="update-banner-text"></span>
-      <a id="update-download-link" href="#" target="_blank" rel="noopener noreferrer">下载新版本</a>
-      <button id="update-banner-close" class="button button-quiet" type="button">稍后</button>
-    </div>
 
     <main class="workspace">
       <section class="hero-panel">
@@ -293,6 +288,22 @@
         </nav>
       </aside>
       <section id="mail-detail" class="mail-detail" aria-live="polite"></section>
+    </div>
+  </dialog>
+  <dialog id="update-dialog" class="update-dialog">
+    <div class="update-sheet">
+      <div class="update-icon" aria-hidden="true">↓</div>
+      <h2 id="update-title">发现新版本</h2>
+      <p id="update-meta" class="update-meta"></p>
+      <div id="update-progress-wrap" hidden>
+        <div class="update-progress-track"><div id="update-progress-bar"></div></div>
+        <p id="update-progress-text" class="update-meta">正在下载 0%</p>
+      </div>
+      <h3>更新内容</h3>
+      <p id="update-notes" class="update-notes"></p>
+      <button id="update-start" class="update-primary" type="button">更新</button>
+      <button id="update-later" class="update-secondary" type="button">稍后</button>
+      <button id="update-ignore" class="update-ignore" type="button">忽略此版本</button>
     </div>
   </dialog>
 </body>
