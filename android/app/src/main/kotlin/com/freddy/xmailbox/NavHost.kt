@@ -1,5 +1,7 @@
 package com.freddy.xmailbox
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,6 +18,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,13 +125,46 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
     }
     MiuixTheme(controller = controller) {
         val surface = MiuixTheme.colorScheme.surface
-        val backdrop = rememberLayerBackdrop { drawRect(surface); drawContent() }
+        // Do NOT record the WebView with layerBackdrop: capturing an
+        // AndroidView into a graphics layer every frame fights the
+        // WebView's hardware rendering and flashes the page white.
+        // Instead the backdrop draws a throttled snapshot of the page
+        // strip behind the bar, so refraction still shows content.
+        var snapshot by remember { mutableStateOf<Bitmap?>(null) }
+        var snapshotTop by remember { mutableIntStateOf(0) }
+        LaunchedEffect(webView) {
+            while (true) {
+                delay(350)
+                val w = webView.width
+                val h = webView.height
+                if (w > 0 && h > 0) {
+                    val stripH = minOf(h, (220 * webView.resources
+                        .displayMetrics.density).toInt())
+                    val top = h - stripH
+                    val bitmap = Bitmap.createBitmap(
+                        w, stripH, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    canvas.translate(0f, -top.toFloat())
+                    webView.draw(canvas)
+                    snapshotTop = top
+                    snapshot = bitmap
+                }
+            }
+        }
+        val backdrop = rememberLayerBackdrop {
+            drawRect(surface)
+            snapshot?.let { bitmap ->
+                drawImage(
+                    image = bitmap.asImageBitmap(),
+                    dstOffset = IntOffset(0, snapshotTop),
+                    dstSize = IntSize(bitmap.width, bitmap.height),
+                )
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             AndroidView(
                 factory = { webView },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop),
+                modifier = Modifier.fillMaxSize(),
             )
             FloatingBottomBar(
                 modifier = Modifier

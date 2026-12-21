@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-21o",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-15/x-mailbox-windows-setup-v34.exe",
-    "notes": "安卓导航栏按 MicMask 原生重做：原样复制其液态玻璃 FloatingBottomBar 组件（Compose + miuix-blur 折射透镜），全部账号/已绑定/令牌失效/设置，滑动选择、按压放大、边缘折射与色散。PC 版无变化（v34）。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-16/x-mailbox-windows-setup-v34.exe",
+    "notes": "修复页面闪白：导航栏折射背景改为定时快照，不再逐帧录制 WebView；MicMask 液态玻璃导航保持不变。",
     "size": 13314467,
     "sha256": "5a8a6e5b28c4c0ae1bfaa0914884c9cfa3c15b3aca816175450f23553892d6f5"
   },
   "android": {
-    "version": "1.6.9",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-15/x-mailbox-android-1.6.9.apk",
-    "notes": "安卓导航栏按 MicMask 原生重做：原样复制其液态玻璃 FloatingBottomBar 组件（Compose + miuix-blur 折射透镜），全部账号/已绑定/令牌失效/设置，滑动选择、按压放大、边缘折射与色散。PC 版无变化（v34）。",
-    "size": 47760841,
-    "sha256": "0c180a400f5b9920c8affbe13192c6bf0e091eec43addf0262593ad10c4e6f8f"
+    "version": "1.6.10",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-16/x-mailbox-android-1.6.10.apk",
+    "notes": "修复页面闪白：导航栏折射背景改为定时快照，不再逐帧录制 WebView；MicMask 液态玻璃导航保持不变。",
+    "size": 47777225,
+    "sha256": "c595e311514af5c865840182e56bf5a68a2ec7434d6d7c2c17bcf2d427a2fd03"
   }
 }
