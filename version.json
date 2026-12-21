@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21i",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-8/x-mailbox-windows-setup-v28.exe",
-    "notes": "深色模式账号列表背景统一黑色。",
-    "size": 13313766,
-    "sha256": "9dfcc3bc1acc81c2fffe1e9c1876d3240237a014cdc72a40429a9498be4d52b1"
+    "version": "2026-12-21j",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-9/x-mailbox-windows-setup-v29.exe",
+    "notes": "导航栏液态玻璃水滴质感：清透低模糊、边缘折射高光、按压放大；透明度滑杆直接控制导航栏背景透明度。",
+    "size": 13315056,
+    "sha256": "77f8e870b4870aef6833f3cfb8a2100f20aef749429ea9ed55009094f61e6778"
   },
   "android": {
-    "version": "1.6.2",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-8/x-mailbox-android-1.6.2.apk",
-    "notes": "深色模式：邮箱列表、搜索栏、表头背景统一黑色，不再黑白相间。",
+    "version": "1.6.3",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-9/x-mailbox-android-1.6.3.apk",
+    "notes": "导航栏液态玻璃水滴质感：清透低模糊、边缘折射高光、按压放大；透明度滑杆直接控制导航栏背景透明度。",
     "size": 38422141,
-    "sha256": "1101795a25b5f89096c1f1dcee9dcc5ac38aa09a349e4925ce29470017876663"
+    "sha256": "cbbc0f97568fbf763c551665da6f3e5623d404b803664b8588310be0fb65c24b"
   }
 }

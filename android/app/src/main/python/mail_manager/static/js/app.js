@@ -797,6 +797,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     doc.body?.classList.toggle("glass-frosted", uiSettings.glass === "frosted");
     doc.documentElement?.style.setProperty("--leaf", uiSettings.themeColor);
     bottomNav?.style.setProperty("--nav-alpha", `${uiSettings.navOpacity}%`);
+    doc.documentElement?.style.setProperty(
+      "--nav-alpha", `${uiSettings.navOpacity}%`);
     for (const button of doc.querySelectorAll("[data-theme-mode]")) {
       button.classList.toggle("is-active", button.dataset.themeMode === uiSettings.mode);
     }
