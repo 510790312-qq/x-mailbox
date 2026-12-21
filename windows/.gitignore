@@ -1,0 +1,27 @@
+.worktrees/
+.venv/
+.lock-verify/
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.ruff_cache/
+
+node_modules/
+
+.env
+.env.*
+!.env.example
+*.log
+*.bak
+
+# local deployment secrets/backups
+.db-password
+backups/
+*.dump
+.github/

@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.env
+.env.*
+!.env.example
+*.db
+*.dump
+secrets.json
+*.keystore
+keystore-password.txt
+android/build/
+android/.gradle/
+android/local.properties
+android/app/build/

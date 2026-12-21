@@ -1,0 +1,159 @@
+package com.freddy.xmailbox;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.chaquo.python.PyObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+
+import java.io.File;
+
+/**
+ * X邮箱 Android shell: starts the embedded Python (Flask) backend on
+ * 127.0.0.1 inside the app process and shows its UI in a WebView.
+ * Account data lives in the app-private files directory.
+ */
+public class MainActivity extends Activity {
+
+    private WebView webView;
+    private static volatile int serverPort = -1;
+    private static volatile String serverError = null;
+
+    /** Clipboard bridge: navigator.clipboard is unreliable in WebView. */
+    public class ClipboardBridge {
+        @JavascriptInterface
+        public boolean copy(String text) {
+            try {
+                ClipboardManager cm =
+                        (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("X邮箱", text));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.WHITE);
+
+        webView = new WebView(this);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setTextZoom(100);
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.addJavascriptInterface(new ClipboardBridge(), "AndroidClipboard");
+        root.addView(webView);
+
+        final TextView status = new TextView(this);
+        status.setText("X邮箱启动中…");
+        status.setTextSize(16);
+        status.setTextColor(Color.rgb(11, 107, 79));
+        status.setGravity(Gravity.CENTER);
+        status.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(status);
+
+        final ProgressBar progress = new ProgressBar(this);
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        progressParams.gravity = Gravity.CENTER;
+        progressParams.topMargin = 120;
+        progress.setLayoutParams(progressParams);
+        root.addView(progress);
+
+        setContentView(root);
+
+        final File dataDir = new File(getFilesDir(), "data");
+        new Thread(() -> {
+            int port = startServer(dataDir);
+            runOnUiThread(() -> {
+                progress.setVisibility(android.view.View.GONE);
+                if (port > 0) {
+                    status.setVisibility(android.view.View.GONE);
+                    webView.loadUrl("http://127.0.0.1:" + port + "/");
+                } else {
+                    status.setText("启动失败：" + serverError
+                            + "\n\n请把这个画面截图发给我。");
+                    status.setTextColor(Color.rgb(176, 0, 32));
+                }
+            });
+        }).start();
+    }
+
+    private int startServer(File dataDir) {
+        if (serverPort > 0) {
+            return serverPort;
+        }
+        synchronized (MainActivity.class) {
+            if (serverPort > 0) {
+                return serverPort;
+            }
+            try {
+                if (!Python.isStarted()) {
+                    Python.start(new AndroidPlatform(this));
+                }
+                PyObject module = Python.getInstance().getModule("android_main");
+                PyObject result = module.callAttr("start", dataDir.getAbsolutePath());
+                serverPort = result.toInt();
+                return serverPort;
+            } catch (Throwable t) {
+                serverError = String.valueOf(t);
+                return -1;
+            }
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

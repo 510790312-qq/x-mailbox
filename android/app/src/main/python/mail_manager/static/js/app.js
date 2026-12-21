@@ -1,0 +1,1426 @@
+import { ApiClient } from "./api.js";
+import { paginate } from "./pagination.js";
+import {
+  renderAccountRows,
+  renderMailDetail,
+  renderMailList,
+  setStatus,
+} from "./render.js";
+import { createState } from "./state.js";
+
+
+const IMPORT_FIELDS = ["email", "password", "clientId", "refreshToken"];
+const IMPORT_LIMIT = 1000;
+const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+const STALE_RESULT = Symbol("stale-result");
+const accountLoads = new WeakMap();
+const PROVIDER_FILTERS = {
+  outlook: {
+    label: "Outlook",
+    domains: new Set(["outlook.com", "hotmail.com", "live.com", "msn.com"]),
+  },
+  "163": { label: "163", domains: new Set(["163.com", "163.net"]) },
+  "126": { label: "126", domains: new Set(["126.com"]) },
+  yeah: { label: "yeah.net", domains: new Set(["yeah.net"]) },
+  "188": { label: "188", domains: new Set(["188.com"]) },
+  vip: {
+    label: "vip邮箱",
+    domains: new Set(["vip.163.com", "vip.126.com", "vip.188.com"]),
+  },
+};
+
+function matchesProviderFilter(account, providerFilter) {
+  if (!providerFilter) {
+    return true;
+  }
+  const domain = String(account.email || "").split("@").at(-1).toLocaleLowerCase();
+  return PROVIDER_FILTERS[providerFilter]?.domains.has(domain) ?? false;
+}
+
+
+function validateImportRecord(record, lineNumber) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new Error(`第 ${lineNumber} 行不是账号对象`);
+  }
+  const normalized = {};
+  for (const field of IMPORT_FIELDS) {
+    // clientId/refreshToken may be omitted for password-only (IMAP)
+    // accounts such as email----password----recoveryEmail.
+    const value = record[field] ?? "";
+    if (typeof value !== "string") {
+      throw new Error(`第 ${lineNumber} 行缺少 ${field}`);
+    }
+    normalized[field] = value;
+  }
+  if (!normalized.email.trim()) {
+    throw new Error(`第 ${lineNumber} 行包含空的必填字段`);
+  }
+  const hasOauth = normalized.clientId.trim() && normalized.refreshToken.trim();
+  if (!hasOauth && !normalized.password) {
+    throw new Error(`第 ${lineNumber} 行包含空的必填字段`);
+  }
+  if (typeof record.clientSecret === "string" && record.clientSecret.trim()) {
+    normalized.clientSecret = record.clientSecret;
+  }
+  if (typeof record.recoveryEmail === "string" && record.recoveryEmail.trim()) {
+    normalized.recoveryEmail = record.recoveryEmail;
+  }
+  return normalized;
+}
+
+
+const EMAIL_RE = /^[^\s@|]+@[^\s@|]+\.[^\s@|]+$/;
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const HEADER_ALIASES = {
+  email: ["email", "mail", "邮箱", "邮箱账号", "邮箱地址", "账号", "帐号", "用户名", "outlook", "微软账号", "microsoft账号", "网易邮箱", "网易账号"],
+  password: ["password", "pass", "pwd", "密码", "邮箱密码", "授权码", "客户端授权码", "网易授权码", "应用专用密码"],
+  clientId: ["clientid", "client", "客户端id", "客户端", "应用id", "appid", "client_id"],
+  refreshToken: ["refreshtoken", "refresh", "token", "刷新令牌", "令牌", "refresh_token", "refreshtoken值"],
+  clientSecret: ["clientsecret", "secret", "客户端密钥", "密钥", "client_secret"],
+  recoveryEmail: ["recoveryemail", "recovery", "恢复邮箱", "辅助邮箱", "备用邮箱"],
+};
+
+function splitTableLine(line) {
+  let fields;
+  if (line.includes("\t")) {
+    fields = line.split("\t");
+  } else if (line.includes("----")) {
+    fields = line.split("----");
+  } else if (line.includes("|")) {
+    fields = line.split("|");
+  } else if (line.includes(";")) {
+    fields = line.split(";");
+  } else if (line.includes(",")) {
+    // Minimal CSV: commas outside double quotes.
+    fields = [];
+    let current = "";
+    let quoted = false;
+    for (const ch of line) {
+      if (ch === '"') {
+        quoted = !quoted;
+      } else if (ch === "," && !quoted) {
+        fields.push(current);
+        current = "";
+      } else {
+        current += ch;
+      }
+    }
+    fields.push(current);
+  } else {
+    fields = line.split(/\s+/);
+  }
+  return fields.map((field) => field.trim().replace(/^"|"$/g, "").trim());
+}
+
+function headerMapping(fields) {
+  const mapping = {};
+  fields.forEach((field, index) => {
+    const key = field.toLowerCase().replace(/[\s_-]+/g, "");
+    for (const [name, aliases] of Object.entries(HEADER_ALIASES)) {
+      const normalized = aliases.map((alias) => alias.toLowerCase().replace(/[\s_-]+/g, ""));
+      if (normalized.includes(key) && mapping[name] === undefined) {
+        mapping[name] = index;
+      }
+    }
+  });
+  // A header row names the email column plus at least one other field.
+  return mapping.email !== undefined && Object.keys(mapping).length >= 2
+    ? mapping
+    : null;
+}
+
+function recordFromFields(fields, lineNumber) {
+  const clean = fields.filter((field) => field !== "");
+  const emailIndex = clean.findIndex((field) => EMAIL_RE.test(field));
+  const recoveryIndex = clean.findIndex(
+    (field, index) => index !== emailIndex && EMAIL_RE.test(field),
+  );
+  if (emailIndex >= 0 && recoveryIndex >= 0) {
+    const passwordIndex = clean.findIndex(
+      (field, index) => index !== emailIndex && index !== recoveryIndex
+        && !/^\d+$/.test(field),
+    );
+    if (passwordIndex >= 0) {
+      return validateImportRecord({
+        email: clean[emailIndex],
+        password: clean[passwordIndex],
+        clientId: "",
+        refreshToken: "",
+        recoveryEmail: clean[recoveryIndex],
+      }, lineNumber);
+    }
+  }
+  const emailDomain = emailIndex >= 0
+    ? clean[emailIndex].split("@").at(-1).toLowerCase()
+    : "";
+  const neteaseDomains = new Set([
+    "163.com", "126.com", "yeah.net", "188.com",
+    "vip.163.com", "vip.126.com", "163.net",
+  ]);
+  if (emailIndex >= 0 && neteaseDomains.has(emailDomain)) {
+    // 网易邮箱：邮箱----客户端授权码（可再带辅助邮箱/备注列）
+    const passwordIndex = clean.findIndex(
+      (field, index) => index !== emailIndex && index !== recoveryIndex,
+    );
+    if (passwordIndex >= 0) {
+      return validateImportRecord({
+        email: clean[emailIndex],
+        password: clean[passwordIndex],
+        clientId: "",
+        refreshToken: "",
+        recoveryEmail: recoveryIndex >= 0 ? clean[recoveryIndex] : undefined,
+      }, lineNumber);
+    }
+  }
+  if (clean.length === 2 && emailIndex >= 0) {
+    // 两列密码/授权码账号：邮箱----密码（网易/QQ/Gmail 应用专用密码等）
+    const passwordIndex = emailIndex === 0 ? 1 : 0;
+    return validateImportRecord({
+      email: clean[emailIndex],
+      password: clean[passwordIndex],
+      clientId: "",
+      refreshToken: "",
+    }, lineNumber);
+  }
+  const googleClientIndex = clean.findIndex(
+    (field) => field.toLowerCase().endsWith(".apps.googleusercontent.com"),
+  );
+  const secretIndex = clean.findIndex((field) => field.startsWith("GOCSPX-"));
+  const gmailTokenIndex = clean.findIndex((field) => field.startsWith("1//"));
+  if (emailIndex >= 0 && googleClientIndex >= 0 && gmailTokenIndex >= 0) {
+    const used = new Set([emailIndex, googleClientIndex, gmailTokenIndex, secretIndex]);
+    const passwordIndex = clean.findIndex(
+      (field, index) => !used.has(index) && !/^\d+$/.test(field),
+    );
+    return validateImportRecord({
+      email: clean[emailIndex],
+      password: passwordIndex >= 0 ? clean[passwordIndex] : "",
+      clientId: clean[googleClientIndex],
+      refreshToken: clean[gmailTokenIndex],
+      clientSecret: secretIndex >= 0 ? clean[secretIndex] : undefined,
+    }, lineNumber);
+  }
+  const uuidIndex = clean.findIndex((field) => UUID_RE.test(field));
+  let tokenIndex = -1;
+  let tokenLength = 39;
+  clean.forEach((field, index) => {
+    if (index !== emailIndex && index !== uuidIndex && field.length > tokenLength) {
+      tokenIndex = index;
+      tokenLength = field.length;
+    }
+  });
+
+  if (emailIndex >= 0 && uuidIndex >= 0 && tokenIndex >= 0) {
+    // Password is the first remaining field that is not a row number.
+    const passwordIndex = clean.findIndex((field, index) => (
+      index !== emailIndex && index !== uuidIndex && index !== tokenIndex
+      && !/^\d+$/.test(field)
+    ));
+    if (passwordIndex >= 0) {
+      return validateImportRecord({
+        email: clean[emailIndex],
+        password: clean[passwordIndex],
+        clientId: clean[uuidIndex],
+        refreshToken: clean[tokenIndex],
+      }, lineNumber);
+    }
+  }
+
+  // Legacy positional order: email, password, clientId, refreshToken.
+  if (clean.length === 4 && emailIndex === 0) {
+    return validateImportRecord({
+      email: clean[0],
+      password: clean[1],
+      clientId: clean[2],
+      refreshToken: clean[3],
+    }, lineNumber);
+  }
+  throw new Error(
+    `第 ${lineNumber} 行无法识别：Outlook 需要邮箱、密码、Client ID 和 Refresh Token 四列；网易邮箱用 邮箱----客户端授权码 两列`,
+  );
+}
+
+export function parseImportText(source) {
+  const text = String(source || "");
+  if (new TextEncoder().encode(text).byteLength > MAX_IMPORT_BYTES) {
+    throw new Error("导入内容不能超过 2 MiB");
+  }
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^-+$/.test(line));
+  if (lines.length === 0) {
+    throw new Error("没有可导入的账号");
+  }
+
+  const accounts = [];
+  let mapping = null;
+  lines.forEach((line, index) => {
+    const lineNumber = index + 1;
+    if (line.startsWith("{")) {
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        throw new Error(`第 ${lineNumber} 行不是有效 JSON`);
+      }
+      accounts.push(validateImportRecord(record, lineNumber));
+      return;
+    }
+    const fields = splitTableLine(line);
+    if (index === 0) {
+      mapping = headerMapping(fields);
+      if (mapping) {
+        const required = mapping.clientId !== undefined
+          || mapping.refreshToken !== undefined
+          ? IMPORT_FIELDS
+          : ["email", "password"];
+        const missing = required.filter((field) => mapping[field] === undefined);
+        if (missing.length > 0) {
+          throw new Error(`表头缺少列：${missing.join("、")}`);
+        }
+        return; // header row
+      }
+    }
+    if (mapping) {
+      const record = {};
+      for (const field of IMPORT_FIELDS) {
+        record[field] = mapping[field] === undefined
+          ? ""
+          : fields[mapping[field]] ?? "";
+      }
+      if (mapping.clientSecret !== undefined) {
+        record.clientSecret = fields[mapping.clientSecret] ?? "";
+      }
+      if (mapping.recoveryEmail !== undefined) {
+        record.recoveryEmail = fields[mapping.recoveryEmail] ?? "";
+      }
+      accounts.push(validateImportRecord(record, lineNumber));
+      return;
+    }
+    accounts.push(recordFromFields(fields, lineNumber));
+  });
+
+  if (accounts.length === 0) {
+    throw new Error("没有可导入的账号");
+  }
+  if (accounts.length > IMPORT_LIMIT) {
+    throw new Error(`单次最多导入 ${IMPORT_LIMIT} 个账号`);
+  }
+  return accounts;
+}
+
+
+export async function loadAccounts({ api, state }) {
+  const previous = accountLoads.get(state);
+  previous?.controller.abort();
+  const controller = new AbortController();
+  const version = (previous?.version || 0) + 1;
+  accountLoads.set(state, { controller, version });
+  try {
+    const accounts = await api.get("/svc/accounts", { signal: controller.signal });
+    const current = accountLoads.get(state);
+    if (current?.version === version && !controller.signal.aborted) {
+      state.setAccounts(accounts);
+    }
+    return state.accounts;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return state.accounts;
+    }
+    throw error;
+  } finally {
+    if (accountLoads.get(state)?.version === version) {
+      accountLoads.delete(state);
+    }
+  }
+}
+
+
+export function cancelAccountLoads(state) {
+  accountLoads.get(state)?.controller.abort();
+  accountLoads.delete(state);
+}
+
+
+export async function importAccounts({ api, state, accounts }) {
+  const result = await api.post("/svc/accounts/import", { accounts });
+  await loadAccounts({ api, state });
+  return result;
+}
+
+
+export async function deleteAccount({ api, state, id }) {
+  const result = await api.delete(`/svc/accounts/${id}`);
+  await loadAccounts({ api, state });
+  return result;
+}
+
+
+function validateIdBatch(ids, maximum, label) {
+  if (!Array.isArray(ids)
+      || ids.length === 0
+      || ids.length > maximum
+      || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)
+      || new Set(ids).size !== ids.length) {
+    throw new Error(`${label}需包含 1–${maximum} 个不重复账号`);
+  }
+}
+
+
+export async function deleteAccounts({ api, state, ids }) {
+  validateIdBatch(ids, 1000, "批量删除");
+  const result = await api.post("/svc/accounts/delete-batch", { ids });
+  await loadAccounts({ api, state });
+  return result;
+}
+
+
+export async function updateBound({ api, state, id, bound }) {
+  const result = await api.patch(`/svc/accounts/${id}`, { bound });
+  await loadAccounts({ api, state });
+  return result;
+}
+
+
+export async function checkBound({ api, state, ids }) {
+  validateIdBatch(ids, 20, "绑定检测");
+  const result = await api.post("/svc/accounts/check-bound", { ids });
+  await loadAccounts({ api, state });
+  return result;
+}
+
+
+function accountById(state, id) {
+  return state.accounts.find((account) => account.id === id);
+}
+
+
+function showDialog(dialog) {
+  if (typeof dialog.showModal === "function") {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+}
+
+
+function closeDialog(dialog) {
+  if (typeof dialog.close === "function") {
+    dialog.close();
+  } else {
+    dialog.removeAttribute("open");
+  }
+}
+
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : "请求失败";
+}
+
+
+export function bootstrap(doc = document, api = new ApiClient()) {
+  const root = doc.querySelector("[data-app-root]");
+  if (!root) {
+    return null;
+  }
+
+  const state = createState();
+  const selectedIds = new Set();
+  let page = 1;
+  let pageSize = 100;
+  let activeAccountId = null;
+  let activeFolder = "inbox";
+  let mailMessages = [];
+  let mailPage = 1;
+  let mailItemsPerPage = 20;
+  let mailRequestVersion = 0;
+  let verifyRequestVersion = 0;
+  const refreshingIds = new Set();
+  let refreshAllRunning = false;
+  let boundOnly = false;
+  let providerFilter = "";
+  let deletingInvalid = false;
+  let authEpoch = 0;
+  let authOperationVersion = 0;
+  let logoutBarrier = Promise.resolve();
+  let logoutPending = false;
+  let loginPending = false;
+
+  const loginView = doc.querySelector("#login-view");
+  const dashboard = doc.querySelector("#dashboard");
+  const loginForm = doc.querySelector("#login-form");
+  const loginPassword = doc.querySelector("#login-password");
+  const loginSubmit = loginForm.querySelector('button[type="submit"]');
+  const status = doc.querySelector("#app-status");
+  const rows = doc.querySelector("#account-rows");
+  const search = doc.querySelector("#search-input");
+  const pageSizeSelect = doc.querySelector("#page-size");
+  const emailPageCount = doc.querySelector("#email-page-count");
+  const pageLabel = doc.querySelector("#page-label");
+  const previousPage = doc.querySelector("#previous-page");
+  const nextPage = doc.querySelector("#next-page");
+  const selectAll = doc.querySelector("#select-all");
+  const totalStat = doc.querySelector("#total-stat");
+  const boundStat = doc.querySelector("#bound-stat");
+  const invalidStat = doc.querySelector("#invalid-stat");
+  const totalStatCard = doc.querySelector("#total-stat-card");
+  const boundStatCard = doc.querySelector("#bound-stat-card");
+  const boundFilterHint = doc.querySelector("#bound-filter-hint");
+  const deleteInvalidButton = doc.querySelector("#delete-invalid");
+  const providerFilterButtons = [...doc.querySelectorAll("[data-provider-filter]")];
+  const importDialog = doc.querySelector("#import-dialog");
+  const importForm = doc.querySelector("#import-form");
+  const importText = doc.querySelector("#import-text");
+  const importFile = doc.querySelector("#import-file");
+  const refreshAllButton = doc.querySelector("#refresh-all-mail");
+  const mailDialog = doc.querySelector("#mail-dialog");
+  const mailList = doc.querySelector("#mail-list");
+  const mailDetail = doc.querySelector("#mail-detail");
+  const mailPageLabel = doc.querySelector("#mail-page-label");
+  const mailPrevious = doc.querySelector("#mail-previous");
+  const mailNext = doc.querySelector("#mail-next");
+  const mailKeyword = doc.querySelector("#mail-keyword");
+
+  function closeAllDialogs() {
+    for (const dialog of doc.querySelectorAll("dialog")) {
+      closeDialog(dialog);
+    }
+  }
+
+  function invalidateSession({ invalidateAuthOperation = true } = {}) {
+    authEpoch += 1;
+    if (invalidateAuthOperation) {
+      authOperationVersion += 1;
+    }
+    api.abortAll();
+    cancelAccountLoads(state);
+    mailRequestVersion += 1;
+    verifyRequestVersion += 1;
+    activeAccountId = null;
+    mailMessages = [];
+    selectedIds.clear();
+    refreshingIds.clear();
+    refreshAllRunning = false;
+    boundOnly = false;
+    providerFilter = "";
+    deletingInvalid = false;
+    state.setAccounts([]);
+    importText.value = "";
+    importFile.value = "";
+    mailKeyword.value = "";
+    mailList.replaceChildren();
+    mailDetail.replaceChildren();
+    closeAllDialogs();
+    showAuthenticated(false);
+    renderAccounts();
+    return authEpoch;
+  }
+
+  function showAuthenticated(authenticated) {
+    loginView.hidden = authenticated;
+    dashboard.hidden = !authenticated;
+  }
+
+  function filteredAccounts() {
+    const query = search.value.trim().toLocaleLowerCase();
+    return state.accounts.filter((account) => (
+      (!boundOnly || account.bound)
+      && matchesProviderFilter(account, providerFilter)
+      && (!query || account.email.toLocaleLowerCase().includes(query))
+    ));
+  }
+
+  function renderAccounts() {
+    const accounts = state.accounts;
+    const filtered = filteredAccounts();
+    const pagination = paginate(filtered, page, pageSize);
+    page = pagination.page;
+    pageSize = pagination.pageSize;
+    renderAccountRows(
+      rows,
+      pagination.items,
+      selectedIds,
+      refreshingIds,
+      providerFilter
+        ? `暂无 ${PROVIDER_FILTERS[providerFilter].label} 邮箱`
+        : boundOnly ? "暂无已经绑定的邮箱" : "没有匹配的账号",
+    );
+    if (emailPageCount) {
+      emailPageCount.textContent = `（本页 ${pagination.items.length} 个）`;
+    }
+    if (pageSizeSelect) {
+      pageSizeSelect.value = String(pageSize);
+    }
+    pageLabel.textContent = `${pagination.page} / ${pagination.totalPages}`;
+    previousPage.disabled = pagination.page <= 1;
+    nextPage.disabled = pagination.page >= pagination.totalPages;
+    const boundCount = accounts.filter((account) => account.bound).length;
+    const invalidCount = accounts.filter((account) => !account.tokenValid).length;
+    totalStat.textContent = String(accounts.length);
+    for (const button of providerFilterButtons) {
+      const key = button.dataset.providerFilter;
+      const count = accounts.filter(
+        (account) => matchesProviderFilter(account, key),
+      ).length;
+      const countNode = button.querySelector(".provider-filter-count");
+      if (countNode) {
+        countNode.textContent = String(count);
+      }
+      const isActive = key === ""
+        ? providerFilter === "" && !boundOnly
+        : providerFilter === key;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    }
+    boundStat.textContent = String(boundCount);
+    invalidStat.textContent = String(invalidCount);
+    if (boundStatCard) {
+      boundStatCard.classList.toggle("is-active", boundOnly);
+      boundStatCard.setAttribute("aria-pressed", String(boundOnly));
+      boundStatCard.title = boundOnly
+        ? "正在只显示已经绑定的邮箱，点击显示全部"
+        : "点击只显示已经绑定的邮箱，再点一次显示全部";
+    }
+    if (boundFilterHint) {
+      boundFilterHint.textContent = boundOnly
+        ? "正在只看已绑定，再点显示全部"
+        : "点击只看已绑定";
+    }
+    if (deleteInvalidButton) {
+      deleteInvalidButton.disabled = deletingInvalid || invalidCount === 0;
+      deleteInvalidButton.textContent = deletingInvalid
+        ? "正在删除失效令牌…"
+        : "一键删除失效令牌";
+      deleteInvalidButton.title = invalidCount > 0
+        ? `删除全部 ${invalidCount} 个令牌失效账号`
+        : "暂无令牌失效账号";
+    }
+    const visibleIds = new Set(accounts.map((account) => account.id));
+    for (const id of selectedIds) {
+      if (!visibleIds.has(id)) {
+        selectedIds.delete(id);
+      }
+    }
+    selectAll.checked = pagination.items.length > 0
+      && pagination.items.every((account) => selectedIds.has(account.id));
+    if (refreshAllButton) {
+      refreshAllButton.disabled = refreshAllRunning;
+      refreshAllButton.textContent = refreshAllRunning
+        ? "一键刷新中…"
+        : "一键刷新邮件";
+    }
+  }
+
+  async function refreshAccounts() {
+    await loadAccounts({ api, state });
+    renderAccounts();
+  }
+
+  function renderMailPage() {
+    const pagination = paginate(mailMessages, mailPage, mailItemsPerPage);
+    mailPage = pagination.page;
+    mailItemsPerPage = pagination.pageSize;
+    renderMailList(mailList, pagination.items);
+    renderMailDetail(mailDetail, null);
+    mailPageLabel.textContent = `${pagination.page} / ${pagination.totalPages}`;
+    mailPrevious.disabled = pagination.page <= 1;
+    mailNext.disabled = pagination.page >= pagination.totalPages;
+  }
+
+  async function refreshMail() {
+    const requestVersion = ++mailRequestVersion;
+    const requestEpoch = authEpoch;
+    const accountId = activeAccountId;
+    const folder = activeFolder;
+    let messages;
+    if (folder === "inbox") {
+      const result = await api.post(
+        `/svc/accounts/${accountId}/refresh-mail`,
+        { includeMessages: true },
+      );
+      if (requestVersion !== mailRequestVersion || requestEpoch !== authEpoch) {
+        return false;
+      }
+      messages = result.messages || [];
+      state.updateAccount(accountId, {
+        verificationCode: result.verificationCode || null,
+        verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        lastRefreshTime: result.lastRefreshTime || null,
+        tokenValid: result.tokenValid !== false,
+      });
+      renderAccounts();
+    } else {
+      messages = await api.post(`/svc/accounts/${accountId}/mail`, {
+        folder,
+        limit: 100,
+      });
+      if (requestVersion !== mailRequestVersion || requestEpoch !== authEpoch) {
+        return false;
+      }
+    }
+    mailMessages = messages;
+    mailPage = 1;
+    renderMailPage();
+    return true;
+  }
+
+  async function run(action, successMessage, expectedEpoch = authEpoch) {
+    try {
+      setStatus(status, "正在处理…");
+      const result = await action();
+      if (expectedEpoch !== authEpoch) {
+        return STALE_RESULT;
+      }
+      setStatus(status, successMessage, "success");
+      return result;
+    } catch (error) {
+      if (expectedEpoch !== authEpoch) {
+        return STALE_RESULT;
+      }
+      setStatus(status, errorMessage(error), "error");
+      throw error;
+    }
+  }
+
+  async function copyText(text) {
+    // Android app shell provides a native clipboard bridge (WebView
+    // clipboard access is unreliable); absent on Windows/browser.
+    if (typeof globalThis.AndroidClipboard?.copy === "function"
+        && globalThis.AndroidClipboard.copy(text)) {
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // fall through to the textarea fallback below
+      }
+    }
+    const textarea = doc.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    doc.body.append(textarea);
+    textarea.select();
+    try {
+      if (!doc.execCommand("copy")) {
+        throw new Error("copy failed");
+      }
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  async function performRefreshMail(id, expectedEpoch = authEpoch) {
+    if (refreshingIds.has(id)) {
+      return null;
+    }
+    refreshingIds.add(id);
+    renderAccounts();
+    try {
+      const result = await api.post(`/svc/accounts/${id}/refresh-mail`, {});
+      if (expectedEpoch !== authEpoch) {
+        return null;
+      }
+      state.updateAccount(id, {
+        verificationCode: result.verificationCode || null,
+        verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        lastRefreshTime: result.lastRefreshTime || null,
+        tokenValid: result.tokenValid !== false,
+      });
+      return result;
+    } finally {
+      refreshingIds.delete(id);
+      renderAccounts();
+    }
+  }
+
+  async function refreshOneMail(account) {
+    const expectedEpoch = authEpoch;
+    setStatus(status, `正在刷新 ${account.email} 的邮件…`);
+    try {
+      const result = await performRefreshMail(account.id, expectedEpoch);
+      if (!result || expectedEpoch !== authEpoch) {
+        return;
+      }
+      setStatus(
+        status,
+        result.verificationCode
+          ? `${account.email} 验证码：${result.verificationCode}（点击验证码可复制）`
+          : `${account.email} 邮件已刷新，未找到验证码`,
+        "success",
+      );
+    } catch (error) {
+      if (expectedEpoch === authEpoch) {
+        setStatus(status, `${account.email} 刷新失败：${errorMessage(error)}`, "error");
+      }
+    }
+  }
+
+  async function refreshAllMail() {
+    if (refreshAllRunning) {
+      return;
+    }
+    const ids = selectedIds.size > 0
+      ? [...selectedIds]
+      : state.accounts.map((account) => account.id);
+    if (ids.length === 0) {
+      setStatus(status, "请先导入账号", "error");
+      return;
+    }
+    const expectedEpoch = authEpoch;
+    refreshAllRunning = true;
+    renderAccounts();
+    let nextIndex = 0;
+    let finished = 0;
+    let succeeded = 0;
+    let failed = 0;
+    let withCode = 0;
+    setStatus(status, `正在一键刷新邮件 0/${ids.length}…`);
+    async function worker() {
+      while (nextIndex < ids.length && expectedEpoch === authEpoch) {
+        const id = ids[nextIndex];
+        nextIndex += 1;
+        try {
+          const result = await performRefreshMail(id, expectedEpoch);
+          if (result) {
+            succeeded += 1;
+            if (result.verificationCode) {
+              withCode += 1;
+            }
+          }
+        } catch {
+          failed += 1;
+        }
+        finished += 1;
+        if (expectedEpoch === authEpoch) {
+          setStatus(
+            status,
+            `正在一键刷新邮件 ${finished}/${ids.length}`
+              + `（成功 ${succeeded}，失败 ${failed}）…`,
+          );
+        }
+      }
+    }
+    try {
+      const workers = Math.min(3, ids.length);
+      await Promise.all(Array.from({ length: workers }, () => worker()));
+      if (expectedEpoch === authEpoch) {
+        setStatus(
+          status,
+          `一键刷新完成：成功 ${succeeded} 个，失败 ${failed} 个，`
+            + `获取到验证码 ${withCode} 个`,
+          failed > 0 && succeeded === 0 ? "error" : "success",
+        );
+      }
+    } finally {
+      if (expectedEpoch === authEpoch) {
+        refreshAllRunning = false;
+      }
+      renderAccounts();
+    }
+  }
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (loginPending) {
+      return;
+    }
+    loginPending = true;
+    loginSubmit.disabled = true;
+    const loginVersion = ++authOperationVersion;
+    const suppliedPassword = loginPassword.value;
+    try {
+      await logoutBarrier;
+      if (loginVersion !== authOperationVersion) {
+        return;
+      }
+      const loginEpoch = authEpoch;
+      const result = await api.post(
+        "/svc/login",
+        { password: suppliedPassword },
+        { notifyUnauthorized: false },
+      );
+      if (loginEpoch !== authEpoch || loginVersion !== authOperationVersion) {
+        return;
+      }
+      authEpoch += 1;
+      api.setCsrfToken(result.csrfToken);
+      loginPassword.value = "";
+      showAuthenticated(true);
+      await run(refreshAccounts, "账号已载入");
+    } catch (error) {
+      if (loginVersion === authOperationVersion) {
+        setStatus(status, errorMessage(error), "error");
+      }
+    } finally {
+      loginPending = false;
+      loginSubmit.disabled = false;
+    }
+  });
+
+  doc.querySelector("#logout-button").addEventListener("click", async () => {
+    invalidateSession();
+    logoutPending = true;
+    const logoutRequest = api.post("/svc/logout", {});
+    api.clearCsrfToken();
+    const currentBarrier = logoutRequest.catch((error) => {
+      if (error?.code !== "ABORTED") {
+        setStatus(status, errorMessage(error), "error");
+      }
+    });
+    logoutBarrier = currentBarrier;
+    await currentBarrier;
+    if (logoutBarrier === currentBarrier) {
+      logoutPending = false;
+    }
+  });
+
+  search.addEventListener("input", () => {
+    page = 1;
+    renderAccounts();
+  });
+  pageSizeSelect.addEventListener("change", () => {
+    pageSize = Number.parseInt(pageSizeSelect.value, 10);
+    page = 1;
+    renderAccounts();
+  });
+  previousPage.addEventListener("click", () => {
+    page -= 1;
+    renderAccounts();
+  });
+  nextPage.addEventListener("click", () => {
+    page += 1;
+    renderAccounts();
+  });
+  selectAll.addEventListener("change", () => {
+    for (const account of paginate(filteredAccounts(), page, pageSize).items) {
+      if (selectAll.checked) {
+        selectedIds.add(account.id);
+      } else {
+        selectedIds.delete(account.id);
+      }
+    }
+    renderAccounts();
+  });
+
+  rows.addEventListener("change", (event) => {
+    const selection = event.target.closest(".account-select");
+    if (!selection) {
+      return;
+    }
+    const id = Number(selection.dataset.accountId);
+    if (selection.checked) {
+      selectedIds.add(id);
+    } else {
+      selectedIds.delete(id);
+    }
+    renderAccounts();
+  });
+
+  rows.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) {
+      return;
+    }
+    const id = Number(button.dataset.accountId);
+    const account = accountById(state, id);
+    if (!account) {
+      return;
+    }
+    try {
+      if (button.dataset.action === "copy-email") {
+        try {
+          await copyText(account.email);
+          setStatus(status, `邮箱已复制：${account.email}`, "success");
+        } catch {
+          setStatus(status, `复制失败，请手动复制邮箱：${account.email}`, "error");
+        }
+      } else if (button.dataset.action === "copy-code") {
+        if (!account.verificationCode) {
+          return;
+        }
+        try {
+          await copyText(account.verificationCode);
+          setStatus(status, `验证码已复制：${account.verificationCode}`, "success");
+        } catch {
+          setStatus(
+            status,
+            `复制失败，请手动复制验证码：${account.verificationCode}`,
+            "error",
+          );
+        }
+      } else if (button.dataset.action === "refresh-mail") {
+        await refreshOneMail(account);
+      } else if (button.dataset.action === "mail") {
+        activeAccountId = id;
+        activeFolder = "inbox";
+        verifyRequestVersion += 1;
+        doc.querySelector("#mail-account").textContent = account.email;
+        showDialog(mailDialog);
+        await run(refreshMail, "邮件已载入");
+      } else if (button.dataset.action === "google-auth") {
+        try {
+          const result = await api.post(`/svc/accounts/${id}/google-auth-url`, {});
+          window.open(result.url, "_blank");
+          setStatus(status, "已打开谷歌授权页，登录并同意后回来点邮箱查邮件", "success");
+        } catch (error) {
+          setStatus(status, errorMessage(error), "error");
+          const dialog = doc.querySelector("#google-settings-dialog");
+          if (dialog) {
+            showDialog(dialog);
+          }
+        }
+      } else if (button.dataset.action === "toggle-bound") {
+        await run(
+          () => updateBound({ api, state, id, bound: !account.bound }),
+          "绑定状态已更新",
+        );
+        renderAccounts();
+      } else if (button.dataset.action === "delete") {
+        await run(() => deleteAccount({ api, state, id }), "账号已删除");
+        renderAccounts();
+      }
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  doc.querySelector("#open-import").addEventListener("click", () => showDialog(importDialog));
+  const googleSettingsDialog = doc.querySelector("#google-settings-dialog");
+  const googleSettingsButton = doc.querySelector("#open-google-settings");
+  if (googleSettingsButton && googleSettingsDialog) {
+    googleSettingsButton.addEventListener("click", async () => {
+      showDialog(googleSettingsDialog);
+      try {
+        const settings = await api.get("/svc/google-oauth/settings");
+        doc.querySelector("#google-redirect-uri").textContent = settings.redirectUri;
+        doc.querySelector("#google-client-id").value = settings.clientId || "";
+        doc.querySelector("#google-settings-status").textContent = settings.configured
+          ? "已保存，点账号行的“授权”即可"
+          : "尚未保存";
+      } catch {
+        // Status region in the dialog stays as-is.
+      }
+    });
+    doc.querySelector("#google-settings-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await api.post("/svc/google-oauth/settings", {
+          clientId: doc.querySelector("#google-client-id").value.trim(),
+          clientSecret: doc.querySelector("#google-client-secret").value.trim(),
+        });
+        doc.querySelector("#google-client-secret").value = "";
+        doc.querySelector("#google-settings-status").textContent =
+          "已保存，点账号行的“授权”即可";
+        setStatus(status, "谷歌授权设置已保存", "success");
+      } catch (error) {
+        doc.querySelector("#google-settings-status").textContent = errorMessage(error);
+      }
+    });
+  }
+  doc.querySelectorAll("[data-close-dialog]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const dialog = doc.querySelector(button.dataset.closeDialog);
+      if (dialog === mailDialog) {
+        mailRequestVersion += 1;
+        verifyRequestVersion += 1;
+      }
+      closeDialog(dialog);
+    });
+  });
+  const importPreview = doc.querySelector("#import-preview");
+  function updateImportPreview(source) {
+    if (!importPreview) {
+      return;
+    }
+    if (!source || !source.trim()) {
+      importPreview.textContent = "";
+      return;
+    }
+    try {
+      const accounts = parseImportText(source);
+      const sample = accounts.slice(0, 3).map((account) => account.email).join("、");
+      importPreview.textContent = `已识别 ${accounts.length} 个账号：${sample}${accounts.length > 3 ? " …" : ""}`;
+    } catch (error) {
+      importPreview.textContent = errorMessage(error);
+    }
+  }
+  importText.addEventListener("input", () => updateImportPreview(importText.value));
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files[0];
+    updateImportPreview(file ? await file.text() : "");
+  });
+  importForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const file = importFile.files[0];
+      if (file && file.size > MAX_IMPORT_BYTES) {
+        throw new Error("导入文件不能超过 2 MiB");
+      }
+      const source = file ? await file.text() : importText.value;
+      const accounts = parseImportText(source);
+      await run(() => importAccounts({ api, state, accounts }), `已导入 ${accounts.length} 个账号`);
+      importText.value = "";
+      importFile.value = "";
+      updateImportPreview("");
+      page = 1;
+      renderAccounts();
+      closeDialog(importDialog);
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  });
+
+  doc.querySelector("#export-button").addEventListener("click", async () => {
+    try {
+      const blob = await run(
+        () => api.post("/svc/accounts/export", undefined, { responseType: "blob" }),
+        "导出文件已生成",
+      );
+      const objectUrl = URL.createObjectURL(blob);
+      const link = doc.createElement("a");
+      link.href = objectUrl;
+      link.download = "accounts.jsonl";
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  function showAllAccounts() {
+    if (!boundOnly && !providerFilter) {
+      return;
+    }
+    boundOnly = false;
+    providerFilter = "";
+    page = 1;
+    renderAccounts();
+    setStatus(status, "已显示全部账号", "success");
+  }
+
+  function toggleBoundOnly() {
+    boundOnly = !boundOnly;
+    page = 1;
+    renderAccounts();
+    if (boundOnly) {
+      const boundCount = state.accounts.filter((account) => account.bound).length;
+      setStatus(
+        status,
+        `只显示已经绑定的邮箱（${boundCount} 个），再点一次「已经绑定」显示全部`,
+        "success",
+      );
+    } else {
+      setStatus(status, "已显示全部账号", "success");
+    }
+  }
+
+  function toggleProviderFilter(key) {
+    providerFilter = providerFilter === key ? "" : key;
+    page = 1;
+    renderAccounts();
+    if (providerFilter) {
+      const count = state.accounts.filter(
+        (account) => matchesProviderFilter(account, providerFilter),
+      ).length;
+      setStatus(
+        status,
+        `只显示 ${PROVIDER_FILTERS[providerFilter].label} 邮箱（${count} 个），再点一次显示全部`,
+        "success",
+      );
+    } else {
+      setStatus(status, "已显示全部账号", "success");
+    }
+  }
+
+  for (const button of providerFilterButtons) {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (button.dataset.providerFilter === "") {
+        boundOnly = false;
+        providerFilter = "";
+        page = 1;
+        renderAccounts();
+        setStatus(status, "已显示全部账号", "success");
+      } else {
+        toggleProviderFilter(button.dataset.providerFilter);
+      }
+    });
+  }
+
+  function activateStatCard(event, action) {
+    if (event.target.closest?.("button")) {
+      return;
+    }
+    if (event.type === "click") {
+      action();
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      action();
+    }
+  }
+
+  totalStatCard?.addEventListener("click", (event) => {
+    activateStatCard(event, showAllAccounts);
+  });
+  totalStatCard?.addEventListener("keydown", (event) => {
+    activateStatCard(event, showAllAccounts);
+  });
+  boundStatCard?.addEventListener("click", (event) => {
+    activateStatCard(event, toggleBoundOnly);
+  });
+  boundStatCard?.addEventListener("keydown", (event) => {
+    activateStatCard(event, toggleBoundOnly);
+  });
+
+  async function deleteInvalidAccounts() {
+    if (deletingInvalid) {
+      return;
+    }
+    const ids = state.accounts
+      .filter((account) => !account.tokenValid)
+      .map((account) => account.id);
+    if (ids.length === 0) {
+      setStatus(status, "暂无令牌失效账号", "success");
+      return;
+    }
+    const confirmed = typeof globalThis.confirm === "function"
+      ? globalThis.confirm(
+        `确定一键删除全部 ${ids.length} 个令牌失效账号吗？删除后不能恢复。`,
+      )
+      : true;
+    if (!confirmed) {
+      return;
+    }
+    const expectedEpoch = authEpoch;
+    deletingInvalid = true;
+    renderAccounts();
+    setStatus(status, `正在删除 ${ids.length} 个令牌失效账号…`);
+    let deleted = 0;
+    try {
+      for (let index = 0; index < ids.length; index += 1000) {
+        if (expectedEpoch !== authEpoch) {
+          return;
+        }
+        const chunk = ids.slice(index, index + 1000);
+        await deleteAccounts({ api, state, ids: chunk });
+        deleted += chunk.length;
+        for (const id of chunk) {
+          selectedIds.delete(id);
+        }
+      }
+      if (expectedEpoch === authEpoch) {
+        setStatus(status, `已一键删除 ${deleted} 个令牌失效账号`, "success");
+      }
+    } catch (error) {
+      if (expectedEpoch === authEpoch) {
+        setStatus(
+          status,
+          deleted > 0
+            ? `已删除 ${deleted} 个，剩余删除失败：${errorMessage(error)}`
+            : `删除失效令牌失败：${errorMessage(error)}`,
+          "error",
+        );
+      }
+    } finally {
+      if (expectedEpoch === authEpoch) {
+        deletingInvalid = false;
+      }
+      renderAccounts();
+    }
+  }
+
+  deleteInvalidButton?.addEventListener("click", deleteInvalidAccounts);
+
+  doc.querySelector("#delete-selected").addEventListener("click", async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) {
+      setStatus(status, "请先选择账号", "error");
+      return;
+    }
+    try {
+      await run(() => deleteAccounts({ api, state, ids }), `已删除 ${ids.length} 个账号`);
+      selectedIds.clear();
+      renderAccounts();
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  refreshAllButton?.addEventListener("click", refreshAllMail);
+
+  doc.querySelector("#check-bound").addEventListener("click", async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0 || ids.length > 20) {
+      setStatus(status, "绑定检测需选择 1–20 个账号", "error");
+      return;
+    }
+    try {
+      await run(() => checkBound({ api, state, ids }), "绑定检测完成");
+      renderAccounts();
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  doc.querySelector("#random-unbound").addEventListener("click", async () => {
+    try {
+      const result = await run(
+        () => api.post("/svc/accounts/random-unbound", {}),
+        "已随机选择未绑定账号",
+      );
+      if (result === STALE_RESULT) {
+        return;
+      }
+      setStatus(status, `随机账号：${result.email}`, "success");
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  doc.querySelectorAll("[data-folder]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      activeFolder = button.dataset.folder;
+      try {
+        await run(refreshMail, "邮件已载入");
+      } catch {
+        // The status region already contains the actionable API error.
+      }
+    });
+  });
+  mailList.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-mail-index]");
+    if (!item) {
+      return;
+    }
+    const offset = (mailPage - 1) * mailItemsPerPage;
+    const message = mailMessages[offset + Number(item.dataset.mailIndex)];
+    renderMailDetail(mailDetail, {
+      ...message,
+      receivedAt: message.date,
+      body: message.html
+        ? { contentType: "html", content: message.html }
+        : { contentType: "text", content: message.bodyPreview || "" },
+    });
+  });
+  mailPrevious.addEventListener("click", () => {
+    mailPage -= 1;
+    renderMailPage();
+  });
+  mailNext.addEventListener("click", () => {
+    mailPage += 1;
+    renderMailPage();
+  });
+  doc.querySelector("#verify-code").addEventListener("click", async () => {
+    const requestEpoch = authEpoch;
+    const requestVersion = ++verifyRequestVersion;
+    const keyword = mailKeyword.value.trim();
+    const body = keyword ? { keyword, maxResults: 100 } : { maxResults: 100 };
+    try {
+      const result = await run(
+        () => api.post(`/svc/accounts/${activeAccountId}/verify-code`, body),
+        "验证码已找到",
+        requestEpoch,
+      );
+      if (result === STALE_RESULT
+          || requestEpoch !== authEpoch
+          || requestVersion !== verifyRequestVersion) {
+        return;
+      }
+      state.updateAccount(activeAccountId, {
+        verificationCode: result.code,
+        verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        lastRefreshTime: result.lastRefreshTime || new Date().toISOString(),
+        tokenValid: true,
+      });
+      renderAccounts();
+      setStatus(status, `验证码：${result.code}（已显示在账号列表，点击可复制）`, "success");
+    } catch {
+      // The status region already contains the actionable API error.
+    }
+  });
+
+  api.addEventListener("unauthorized", () => {
+    invalidateSession({ invalidateAuthOperation: !logoutPending });
+    api.clearCsrfToken();
+    setStatus(status, "会话已失效，请重新登录", "error");
+  });
+
+  (async () => {
+    const checkEpoch = authEpoch;
+    const checkVersion = authOperationVersion;
+    try {
+      let auth;
+      const injectedCsrf = doc.querySelector('meta[name="csrf-token"]')?.content;
+      if (doc.querySelector('meta[name="auth-disabled"]') && injectedCsrf) {
+        auth = { authenticated: true, csrfToken: injectedCsrf, authDisabled: true };
+      }
+      for (let attempt = 0; !auth; attempt += 1) {
+        try {
+          auth = await api.get("/svc/check-auth");
+          break;
+        } catch (error) {
+          if (error?.code !== "NETWORK_ERROR") {
+            throw error;
+          }
+          // Local server may not be up yet (or was restarted): keep
+          // retrying so the page enters on its own once it is ready.
+          if (attempt === 2) {
+            setStatus(status, "正在连接本地服务…", "neutral");
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      }
+      if (checkEpoch !== authEpoch || checkVersion !== authOperationVersion) {
+        return;
+      }
+      if (!auth.authenticated) {
+        showAuthenticated(false);
+        return;
+      }
+      api.setCsrfToken(auth.csrfToken);
+      if (auth.authDisabled) {
+        const logoutButton = doc.querySelector("#logout-button");
+        if (logoutButton) {
+          logoutButton.hidden = true;
+        }
+      }
+      showAuthenticated(true);
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          await refreshAccounts();
+          break;
+        } catch (error) {
+          if (!auth.authDisabled
+            || (error?.code !== "NETWORK_ERROR" && error?.code !== "TIMEOUT")) {
+            throw error;
+          }
+          setStatus(status, "正在连接本地服务…", "neutral");
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      }
+    } catch (error) {
+      if (checkEpoch !== authEpoch || checkVersion !== authOperationVersion) {
+        return;
+      }
+      showAuthenticated(false);
+      setStatus(status, errorMessage(error), "error");
+    }
+  })();
+
+  return { api, state, renderAccounts, refreshAccounts };
+}
+
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => bootstrap());
+  } else {
+    bootstrap();
+  }
+}

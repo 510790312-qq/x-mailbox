@@ -1,0 +1,8 @@
+build/
+.gradle/
+local.properties
+app/build/
+__pycache__/
+*.pyc
+*.keystore
+keystore-password.txt
