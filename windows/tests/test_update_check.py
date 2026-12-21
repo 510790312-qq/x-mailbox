@@ -74,3 +74,32 @@ def test_check_update_route_up_to_date_android(monkeypatch):
     data = client.get("/svc/check-update").get_json()
     assert data["updateAvailable"] is False
     assert data["platform"] == "android"
+
+
+def test_ui_settings_round_trip(monkeypatch, tmp_path):
+    from mail_manager import db as db_module
+
+    app = _app(monkeypatch, "android", "1.4.0")
+    app.config["DATABASE_URL"] = f"sqlite:{tmp_path / 'mail.db'}"
+    with app.app_context():
+        connection = db_module.connect_database(app.config["DATABASE_URL"])
+        try:
+            with db_module.transaction(connection):
+                db_module.execute_schema(connection, db_module.read_schema())
+        finally:
+            connection.close()
+    client = app.test_client()
+    assert client.get("/svc/ui-settings").get_json() == {}
+    csrf = client.get("/svc/check-auth").get_json()["csrfToken"]
+    headers = {"X-CSRF-Token": csrf, "Origin": "http://127.0.0.1:5000"}
+    saved = client.post(
+        "/svc/ui-settings",
+        json={"mode": "dark", "navOpacity": 60, "autoUpdate": False},
+        headers=headers,
+    ).get_json()
+    assert saved == {"mode": "dark", "navOpacity": 60, "autoUpdate": False}
+    assert client.get("/svc/ui-settings").get_json() == saved
+    bad = client.post(
+        "/svc/ui-settings", json={"mode": "blue"}, headers=headers
+    )
+    assert bad.status_code == 400

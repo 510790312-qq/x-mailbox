@@ -1,12 +1,12 @@
 {
   "windows": {
-    "version": "2026-12-21d",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-3/x-mailbox-windows-setup-v23.exe",
-    "notes": "新增检测更新与一键安装包"
+    "version": "2026-12-21e",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-4/x-mailbox-windows-setup-v24.exe",
+    "notes": "检测更新与一键安装包"
   },
   "android": {
-    "version": "1.3.0",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-3/x-mailbox-android-v4.apk",
-    "notes": "底部导航：全部账号/已绑定/令牌失效/我的，间距收紧，新增检测更新"
+    "version": "1.4.0",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-4/x-mailbox-android-v5.apk",
+    "notes": "MicMask 式悬浮导航，各页只显示对应模块，设置页（深色/主题色/透明度/玻璃质感）"
   }
 }

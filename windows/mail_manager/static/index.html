@@ -25,7 +25,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">版本 2026-12-21d</p>
+      <p class="hint">版本 2026-12-21e</p>
     </section>
   </main>
 
@@ -130,6 +130,80 @@
         </nav>
       </section>
     </main>
+    <section id="settings-view" class="settings-view" hidden aria-label="设置">
+      <h1 class="settings-title">设置</h1>
+      <p class="settings-subtitle">外观、玻璃质感与更新</p>
+
+      <div class="settings-card">
+        <h2>模式</h2>
+        <div class="segmented" role="group" aria-label="模式">
+          <button type="button" data-theme-mode="light">浅色模式</button>
+          <button type="button" data-theme-mode="dark">深色模式</button>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">主题颜色</span>
+          <span class="theme-colors" role="group" aria-label="主题颜色">
+            <button type="button" class="theme-dot" data-theme-color="#17624a" data-theme-name="墨绿" style="--dot:#17624a" aria-label="墨绿"></button>
+            <button type="button" class="theme-dot" data-theme-color="#3b82c4" data-theme-name="蔚蓝" style="--dot:#3b82c4" aria-label="蔚蓝"></button>
+            <button type="button" class="theme-dot" data-theme-color="#c9362b" data-theme-name="朱红" style="--dot:#c9362b" aria-label="朱红"></button>
+            <button type="button" class="theme-dot" data-theme-color="#7c5cbf" data-theme-name="紫藤" style="--dot:#7c5cbf" aria-label="紫藤"></button>
+          </span>
+          <span id="theme-color-name" class="settings-row-value">墨绿</span>
+        </div>
+        <div class="settings-row settings-row-stack">
+          <span class="settings-row-line">
+            <span class="settings-row-label">透明度</span>
+            <span id="nav-opacity-value" class="settings-row-value">75%</span>
+          </span>
+          <small>底部导航栏背景的透明度，拖动实时生效</small>
+          <input id="nav-opacity" type="range" min="30" max="100" step="1" value="75" aria-label="导航栏透明度">
+        </div>
+        <h2>玻璃质感</h2>
+        <div class="segmented" role="group" aria-label="玻璃质感">
+          <button type="button" data-glass="liquid">液态玻璃</button>
+          <button type="button" data-glass="frosted">毛玻璃</button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <h2>数据备份与迁移</h2>
+        <button id="settings-export" class="settings-action" type="button">
+          <span class="settings-action-icon" aria-hidden="true">↑</span>
+          <span class="settings-action-text"><strong>导出账号备份</strong><small>把全部账号打包导出为一个 JSONL 文件</small></span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+        <button id="settings-import" class="settings-action" type="button">
+          <span class="settings-action-icon" aria-hidden="true">↓</span>
+          <span class="settings-action-text"><strong>导入账号</strong><small>从文件或粘贴表格恢复、合并账号</small></span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <div class="settings-card">
+        <button id="settings-check-update" class="settings-action" type="button">
+          <span class="settings-action-icon" aria-hidden="true">↓</span>
+          <span class="settings-action-text"><strong>检查更新</strong></span>
+          <span id="settings-version" class="settings-row-value"></span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="settings-action settings-action-static">
+          <span class="settings-action-icon" aria-hidden="true">↓</span>
+          <span class="settings-action-text"><strong>自动检测更新</strong><small>启动时检查新版本，关闭后仍可手动检查</small></span>
+          <label class="switch"><input id="auto-update-toggle" type="checkbox" checked><span aria-hidden="true"></span></label>
+        </div>
+        <button id="settings-google" class="settings-action" type="button">
+          <span class="settings-action-icon" aria-hidden="true">G</span>
+          <span class="settings-action-text"><strong>谷歌授权设置</strong><small>配置自己的 Google OAuth 客户端</small></span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+        <button id="settings-random-unbound" class="settings-action" type="button">
+          <span class="settings-action-icon" aria-hidden="true">?</span>
+          <span class="settings-action-text"><strong>随机未绑定</strong><small>随机挑一个还没绑定的账号</small></span>
+          <span class="settings-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+      <p class="settings-about">关于 X邮箱 · 本地运行，账号数据只保存在这台设备上</p>
+    </section>
     <nav id="bottom-nav" class="bottom-nav" aria-label="主导航" hidden>
       <span class="bottom-nav-indicator" aria-hidden="true"></span>
       <button class="bottom-nav-item is-active" type="button" data-nav="all" aria-pressed="true">
@@ -146,7 +220,7 @@
       </button>
       <button class="bottom-nav-item" type="button" data-nav="mine" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
-        <span>我的</span>
+        <span>设置</span>
       </button>
     </nav>
   </div>
@@ -219,19 +293,6 @@
         </nav>
       </aside>
       <section id="mail-detail" class="mail-detail" aria-live="polite"></section>
-    </div>
-  </dialog>
-  <dialog id="settings-dialog" class="dialog">
-    <div class="dialog-heading">
-      <div><p class="eyebrow">MINE</p><h2>我的</h2></div>
-      <button class="icon-button" type="button" data-close-dialog="#settings-dialog" aria-label="关闭">×</button>
-    </div>
-    <div class="settings-list">
-      <button id="settings-import" class="button button-primary" type="button">导入账号</button>
-      <button id="settings-check-update" class="button button-outline" type="button">检测更新</button>
-      <button id="settings-google" class="button button-outline" type="button">谷歌授权设置</button>
-      <button id="settings-random-unbound" class="button button-outline" type="button">随机未绑定</button>
-      <button id="settings-export" class="button button-outline" type="button">导出 JSONL</button>
     </div>
   </dialog>
 </body>

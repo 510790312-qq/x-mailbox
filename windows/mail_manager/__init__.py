@@ -11,6 +11,7 @@ from mail_manager import auth
 from mail_manager import accounts
 from mail_manager import google_oauth
 from mail_manager import mail
+from mail_manager import ui_settings
 from mail_manager import update_check
 
 
@@ -104,6 +105,7 @@ def create_app(
     mail.init_app(app)
     google_oauth.init_app(app)
     update_check.init_app(app)
+    ui_settings.init_app(app)
 
     @app.get("/")
     def index():

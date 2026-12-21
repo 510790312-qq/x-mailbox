@@ -506,7 +506,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const updateBannerClose = doc.querySelector("#update-banner-close");
   const bottomNav = doc.querySelector("#bottom-nav");
   const bottomNavItems = [...doc.querySelectorAll("[data-nav]")];
-  const settingsDialog = doc.querySelector("#settings-dialog");
+  const settingsView = doc.querySelector("#settings-view");
+  const workspace = doc.querySelector(".workspace");
   const mailDialog = doc.querySelector("#mail-dialog");
   const mailList = doc.querySelector("#mail-list");
   const mailDetail = doc.querySelector("#mail-detail");
@@ -650,6 +651,10 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   async function runUpdateCheck({ manual = false } = {}) {
     try {
       const result = await checkForUpdate({ api });
+      const versionNode = doc.querySelector("#settings-version");
+      if (versionNode && result.currentVersion) {
+        versionNode.textContent = result.currentVersion;
+      }
       if (result.updateAvailable) {
         if (updateBanner && updateBannerText && updateDownloadLink) {
           updateBannerText.textContent =
@@ -696,13 +701,102 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     }
   }
 
+  const uiSettings = {
+    mode: "light",
+    themeColor: "#17624a",
+    themeName: "墨绿",
+    navOpacity: 75,
+    glass: "liquid",
+    autoUpdate: true,
+  };
+
+  function applyUiSettings() {
+    doc.body?.classList.toggle("dark", uiSettings.mode === "dark");
+    doc.body?.classList.toggle("glass-liquid", uiSettings.glass === "liquid");
+    doc.body?.classList.toggle("glass-frosted", uiSettings.glass === "frosted");
+    doc.documentElement?.style.setProperty("--leaf", uiSettings.themeColor);
+    bottomNav?.style.setProperty("--nav-alpha", `${uiSettings.navOpacity}%`);
+    for (const button of doc.querySelectorAll("[data-theme-mode]")) {
+      button.classList.toggle("is-active", button.dataset.themeMode === uiSettings.mode);
+    }
+    for (const button of doc.querySelectorAll("[data-glass]")) {
+      button.classList.toggle("is-active", button.dataset.glass === uiSettings.glass);
+    }
+    for (const button of doc.querySelectorAll("[data-theme-color]")) {
+      button.classList.toggle(
+        "is-active", button.dataset.themeColor === uiSettings.themeColor,
+      );
+    }
+    const nameNode = doc.querySelector("#theme-color-name");
+    if (nameNode) nameNode.textContent = uiSettings.themeName;
+    const opacity = doc.querySelector("#nav-opacity");
+    if (opacity) opacity.value = String(uiSettings.navOpacity);
+    const opacityValue = doc.querySelector("#nav-opacity-value");
+    if (opacityValue) opacityValue.textContent = `${uiSettings.navOpacity}%`;
+    const autoToggle = doc.querySelector("#auto-update-toggle");
+    if (autoToggle) autoToggle.checked = uiSettings.autoUpdate !== false;
+  }
+
+  let saveSettingsTimer = null;
+  function saveUiSettings() {
+    applyUiSettings();
+    clearTimeout(saveSettingsTimer);
+    saveSettingsTimer = setTimeout(() => {
+      api.post("/svc/ui-settings", uiSettings).catch(() => {});
+    }, 300);
+  }
+  async function loadUiSettings() {
+    try {
+      Object.assign(uiSettings, (await api.get("/svc/ui-settings")) || {});
+      applyUiSettings();
+    } catch { /* keep defaults */ }
+  }
+
+  for (const button of doc.querySelectorAll("[data-theme-mode]")) {
+    button.addEventListener("click", () => {
+      uiSettings.mode = button.dataset.themeMode;
+      saveUiSettings();
+    });
+  }
+  for (const button of doc.querySelectorAll("[data-glass]")) {
+    button.addEventListener("click", () => {
+      uiSettings.glass = button.dataset.glass;
+      saveUiSettings();
+    });
+  }
+  for (const button of doc.querySelectorAll("[data-theme-color]")) {
+    button.addEventListener("click", () => {
+      uiSettings.themeColor = button.dataset.themeColor;
+      uiSettings.themeName = button.dataset.themeName;
+      saveUiSettings();
+    });
+  }
+  doc.querySelector("#nav-opacity")?.addEventListener("input", (event) => {
+    uiSettings.navOpacity = Number(event.target.value);
+    saveUiSettings();
+  });
+  doc.querySelector("#auto-update-toggle")?.addEventListener("change", (event) => {
+    uiSettings.autoUpdate = event.target.checked;
+    saveUiSettings();
+  });
+  applyUiSettings();
+
   if (bottomNav && isAndroidApp()) {
     bottomNav.hidden = false;
     doc.body?.classList.add("has-bottom-nav");
+    if (doc.body) doc.body.dataset.navView = "all";
     for (const item of bottomNavItems) {
       item.addEventListener("click", () => {
         const name = item.dataset.nav;
         setActiveNav(name);
+        if (doc.body) doc.body.dataset.navView = name;
+        const showSettings = name === "mine";
+        if (settingsView) settingsView.hidden = !showSettings;
+        if (workspace) workspace.hidden = showSettings;
+        if (showSettings) {
+          doc.defaultView?.scrollTo({ top: 0 });
+          return;
+        }
         if (name === "all") {
           boundOnly = false;
           invalidOnly = false;
@@ -715,26 +809,23 @@ export function bootstrap(doc = document, api = new ApiClient()) {
           invalidOnly = false;
           page = 1;
           renderAccounts();
-          doc.querySelector(".panel")?.scrollIntoView({ behavior: "smooth" });
+          doc.querySelector(".account-panel")?.scrollIntoView({ behavior: "smooth" });
         } else if (name === "invalid") {
           invalidOnly = true;
           boundOnly = false;
           page = 1;
           renderAccounts();
-          doc.querySelector(".panel")?.scrollIntoView({ behavior: "smooth" });
-        } else if (name === "mine" && settingsDialog) {
-          showDialog(settingsDialog);
+          doc.querySelector(".account-panel")?.scrollIntoView({ behavior: "smooth" });
         }
       });
     }
-    for (const dialog of [importDialog, settingsDialog]) {
+    for (const dialog of [importDialog]) {
       dialog?.addEventListener("close", () => {
         setActiveNav(invalidOnly ? "invalid" : boundOnly ? "bound" : "all");
       });
     }
     const delegate = (fromId, toId) => {
       doc.querySelector(fromId)?.addEventListener("click", () => {
-        closeDialog(settingsDialog);
         doc.querySelector(toId)?.click();
       });
     };
@@ -1528,7 +1619,10 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       for (let attempt = 0; ; attempt += 1) {
         try {
           await refreshAccounts();
-          runUpdateCheck();
+          await loadUiSettings();
+          if (uiSettings.autoUpdate !== false) {
+            runUpdateCheck();
+          }
           break;
         } catch (error) {
           if (!auth.authDisabled
