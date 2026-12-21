@@ -4,14 +4,9 @@
 点击邮箱查最新邮件、验证码点击复制、绑定状态检测与筛选。
 
 - Windows 安装包：Release 里的 `x-mailbox-windows-setup-*.exe`，
-  双击安装即可（免管理员权限，装到当前用户目录，桌面生成快捷方式，
-  升级保留账号数据）。也可运行 `build-windows-package.sh` 生成免安装 zip，
-  `build-windows-installer.sh` 生成安装包 exe。
-- 支持 Outlook 令牌、Gmail OAuth 令牌/应用专用密码、网易
-  163/126/yeah/188/vip 授权码与账号密码后台查邮件。
+  双击安装即可（免管理员权限，桌面快捷方式，升级保留账号数据）。
 - 安卓版见本仓库 `android/` 目录。
-- 启动时自动检测更新（读取仓库根目录 `version.json`），也可点
-  顶栏「检测更新」手动检查。
+- 启动时自动检测更新（读取仓库根目录 `version.json`）。
 
 基于开源项目 [jiuwovo-ai/xiaopingguo](https://github.com/jiuwovo-ai/xiaopingguo)
 二次开发，遵循 GPL-3.0。

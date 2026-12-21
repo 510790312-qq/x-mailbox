@@ -84,6 +84,8 @@ def validate(payload: object) -> dict:
         if not isinstance(value, (int, float)) or not 30 <= value <= 100:
             raise ValueError("透明度不正确")
         settings["navOpacity"] = int(value)
+    if "dismissedUpdate" in payload:
+        settings["dismissedUpdate"] = str(payload["dismissedUpdate"])[:40]
     if "autoUpdate" in payload:
         settings["autoUpdate"] = bool(payload["autoUpdate"])
     return settings

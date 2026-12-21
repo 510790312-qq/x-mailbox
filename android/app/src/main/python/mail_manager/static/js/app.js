@@ -648,6 +648,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     }
   }
 
+  let lastUpdateResult = null;
   async function runUpdateCheck({ manual = false } = {}) {
     try {
       const result = await checkForUpdate({ api });
@@ -655,7 +656,9 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       if (versionNode && result.currentVersion) {
         versionNode.textContent = result.currentVersion;
       }
-      if (result.updateAvailable) {
+      lastUpdateResult = result;
+      if (result.updateAvailable
+        && (manual || uiSettings.dismissedUpdate !== result.latestVersion)) {
         if (updateBanner && updateBannerText && updateDownloadLink) {
           updateBannerText.textContent =
             `发现新版本 ${result.latestVersion}（当前 ${result.currentVersion}）`
@@ -686,6 +689,10 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   updateBannerClose?.addEventListener("click", () => {
     if (updateBanner) {
       updateBanner.hidden = true;
+    }
+    if (lastUpdateResult?.latestVersion) {
+      uiSettings.dismissedUpdate = lastUpdateResult.latestVersion;
+      saveUiSettings();
     }
   });
 
@@ -785,9 +792,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     bottomNav.hidden = false;
     doc.body?.classList.add("has-bottom-nav");
     if (doc.body) doc.body.dataset.navView = "all";
-    for (const item of bottomNavItems) {
-      item.addEventListener("click", () => {
-        const name = item.dataset.nav;
+    function selectNav(name) {
         setActiveNav(name);
         if (doc.body) doc.body.dataset.navView = name;
         const showSettings = name === "mine";
@@ -817,8 +822,60 @@ export function bootstrap(doc = document, api = new ApiClient()) {
           renderAccounts();
           doc.querySelector(".account-panel")?.scrollIntoView({ behavior: "smooth" });
         }
+    }
+    for (const item of bottomNavItems) {
+      item.addEventListener("click", () => {
+        if (navDragMoved) return;
+        selectNav(item.dataset.nav);
       });
     }
+    // Slide across the bar to choose, like MicMask: the indicator
+    // follows the finger and the tab under it selects on release.
+    let navDragMoved = false;
+    let navDragIndex = null;
+    const navIndexFromEvent = (event) => {
+      const rect = bottomNav.getBoundingClientRect();
+      const ratio = (event.clientX - rect.left) / rect.width;
+      return Math.min(
+        bottomNavItems.length - 1,
+        Math.max(0, Math.floor(ratio * bottomNavItems.length)),
+      );
+    };
+    bottomNav.addEventListener("pointerdown", (event) => {
+      navDragMoved = false;
+      navDragIndex = navIndexFromEvent(event);
+      bottomNav.setPointerCapture?.(event.pointerId);
+    });
+    bottomNav.addEventListener("pointermove", (event) => {
+      if (navDragIndex === null || !(event.buttons & 1)) return;
+      const rect = bottomNav.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0,
+        (event.clientX - rect.left) / rect.width));
+      const fractional = ratio * bottomNavItems.length - 0.5;
+      if (Math.abs(fractional - navDragIndex) > 0.25) navDragMoved = true;
+      if (!navDragMoved) return;
+      bottomNav.classList.add("is-dragging");
+      bottomNav.style.setProperty(
+        "--nav-index",
+        String(Math.min(bottomNavItems.length - 1, Math.max(0, fractional))),
+      );
+      navDragIndex = navIndexFromEvent(event);
+      for (const [i, item] of bottomNavItems.entries()) {
+        item.classList.toggle("is-active", i === navDragIndex);
+      }
+    });
+    const finishNavDrag = () => {
+      if (navDragIndex === null) return;
+      const index = navDragIndex;
+      navDragIndex = null;
+      bottomNav.classList.remove("is-dragging");
+      if (navDragMoved) {
+        selectNav(bottomNavItems[index].dataset.nav);
+        setTimeout(() => { navDragMoved = false; }, 50);
+      }
+    };
+    bottomNav.addEventListener("pointerup", finishNavDrag);
+    bottomNav.addEventListener("pointercancel", finishNavDrag);
     for (const dialog of [importDialog]) {
       dialog?.addEventListener("close", () => {
         setActiveNav(invalidOnly ? "invalid" : boundOnly ? "bound" : "all");
