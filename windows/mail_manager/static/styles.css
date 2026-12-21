@@ -1042,3 +1042,18 @@ body.glass-frosted .bottom-nav-indicator {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+/* Dark mode: account list surfaces all black */
+body.dark .filter-row { background: #101312; }
+body.dark thead th { background: #151918; color: #aeb8b2; }
+body.dark tbody tr { background: #101312; }
+body.dark tbody tr:nth-child(even) { background: #141817; }
+body.dark th, body.dark td { border-top-color: #262c29; }
+body.dark .account-panel { background: #101312; }
+body.dark .table-action { background: #1d2320; color: #d7ded9; border-color: #333b36; }
+body.dark .copy-email-button { background: #1d2320; color: #d7ded9; border-color: #333b36; }
+body.dark .provider-filter { background: #1d2320; color: #d7ded9; border-color: #333b36; }
+body.dark .provider-filter.is-active { background: var(--leaf); color: #fff; }
+body.dark .search-box input,
+body.dark .page-size select { background: #050707; color: #f2f5f3; border-color: #333b36; }
+body.dark .verification-code { background: #1d2320; color: var(--leaf); border-color: #333b36; }
