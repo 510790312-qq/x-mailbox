@@ -799,6 +799,12 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     bottomNav?.style.setProperty("--nav-alpha", `${uiSettings.navOpacity}%`);
     doc.documentElement?.style.setProperty(
       "--nav-alpha", `${uiSettings.navOpacity}%`);
+    globalThis.AndroidNav?.setStyle?.(
+      uiSettings.navOpacity,
+      uiSettings.mode === "dark",
+      uiSettings.themeColor,
+      uiSettings.glass === "liquid",
+    );
     for (const button of doc.querySelectorAll("[data-theme-mode]")) {
       button.classList.toggle("is-active", button.dataset.themeMode === uiSettings.mode);
     }
@@ -865,13 +871,15 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   applyUiSettings();
 
   if (bottomNav && isAndroidApp()) {
-    bottomNav.hidden = false;
+    // Native liquid-glass bar replaces the web nav in the Android app.
+    bottomNav.hidden = typeof globalThis.AndroidNav?.setStyle === "function";
     // Move out of the dashboard: a transformed ancestor would break
     // position:fixed, so the bar must hang directly off <body> to
     // truly float above every page (including 设置).
     doc.body?.append(bottomNav);
     doc.body?.classList.add("has-bottom-nav");
     if (doc.body) doc.body.dataset.navView = "all";
+    globalThis.__xmailSelectNav = (name) => selectNav(name);
     function selectNav(name) {
         setActiveNav(name);
         if (doc.body) doc.body.dataset.navView = name;

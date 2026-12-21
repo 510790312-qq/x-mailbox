@@ -39,6 +39,7 @@ import java.io.File;
 public class MainActivity extends Activity {
 
     private WebView webView;
+    private NativeNavView nativeNav;
     private static volatile int serverPort = -1;
     private static volatile String serverError = null;
 
@@ -75,6 +76,25 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return false;
             }
+        }
+    }
+
+    /** Style sync for the native liquid-glass nav bar. */
+    public class NavBridge {
+        @JavascriptInterface
+        public void setStyle(int alphaPercent, boolean dark,
+                             String themeColorHex, boolean liquid) {
+            int color = Color.rgb(0x17, 0x62, 0x4a);
+            try {
+                color = Color.parseColor(themeColorHex);
+            } catch (Exception ignored) {
+            }
+            final int parsed = color;
+            runOnUiThread(() -> {
+                if (nativeNav != null) {
+                    nativeNav.setStyle(alphaPercent, dark, parsed, liquid);
+                }
+            });
         }
     }
 
@@ -132,7 +152,23 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new ClipboardBridge(), "AndroidClipboard");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdate");
+        webView.addJavascriptInterface(new NavBridge(), "AndroidNav");
         root.addView(webView);
+
+        float density = getResources().getDisplayMetrics().density;
+        nativeNav = new NativeNavView(this, webView, name ->
+                webView.evaluateJavascript(
+                        "window.__xmailSelectNav && window.__xmailSelectNav('"
+                                + name + "')", null));
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int navWidth = Math.min((int) (420 * density),
+                screenWidth - (int) (48 * density));
+        FrameLayout.LayoutParams navParams = new FrameLayout.LayoutParams(
+                navWidth, (int) (64 * density));
+        navParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        navParams.bottomMargin = (int) (12 * density);
+        nativeNav.setLayoutParams(navParams);
+        root.addView(nativeNav);
 
         final TextView status = new TextView(this);
         status.setText("X邮箱启动中…");
