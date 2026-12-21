@@ -66,6 +66,8 @@ def start(data_dir_path: str) -> int:
             "TRUST_PROXY": "false",
             "XIAOPINGGUO_DATA_DIR": str(data_dir),
             "XIAOPINGGUO_ANDROID": "true",
+            "XIAOPINGGUO_PLATFORM": "android",
+            "XIAOPINGGUO_VERSION": "1.1.0",
         }
     )
 

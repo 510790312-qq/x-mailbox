@@ -24,4 +24,3 @@ node_modules/
 .db-password
 backups/
 *.dump
-.github/

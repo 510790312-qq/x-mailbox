@@ -8,8 +8,6 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="${ANDROID_BUILD_DIR:-$HOME/workspace/android-build}"
 APP_SRC="${X_MAILBOX_PC_SRC:-$PROJECT_DIR/../windows/mail_manager}"
-# Standalone checkout: fall back to the bundled backend copy.
-[ -d "$APP_SRC" ] || APP_SRC="$PROJECT_DIR/app/src/main/python/mail_manager"
 PY_DIR="$PROJECT_DIR/app/src/main/python"
 
 # Sync the current backend/frontend into the app (clean, no caches/data).
@@ -21,7 +19,7 @@ fi
 find "$PY_DIR/mail_manager" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$PY_DIR/mail_manager" -name '*.pyc' -delete
 # Android version marker in the UI.
-sed -i -E 's/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 1.0（2026-12-21a）/' \
+sed -i -E 's/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 1.1（2026-12-21b）/' \
   "$PY_DIR/mail_manager/static/index.html"
 
 export JAVA_HOME="$BUILD_DIR/jdk"

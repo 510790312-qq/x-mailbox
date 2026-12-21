@@ -338,6 +338,10 @@ export async function loadAccounts({ api, state }) {
 }
 
 
+export async function checkForUpdate({ api }) {
+  return api.get("/svc/check-update");
+}
+
 export function cancelAccountLoads(state) {
   accountLoads.get(state)?.controller.abort();
   accountLoads.delete(state);
@@ -475,6 +479,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const importText = doc.querySelector("#import-text");
   const importFile = doc.querySelector("#import-file");
   const refreshAllButton = doc.querySelector("#refresh-all-mail");
+  const checkUpdateButton = doc.querySelector("#check-update");
+  const updateBanner = doc.querySelector("#update-banner");
+  const updateBannerText = doc.querySelector("#update-banner-text");
+  const updateDownloadLink = doc.querySelector("#update-download-link");
+  const updateBannerClose = doc.querySelector("#update-banner-close");
   const mailDialog = doc.querySelector("#mail-dialog");
   const mailList = doc.querySelector("#mail-list");
   const mailDetail = doc.querySelector("#mail-detail");
@@ -612,6 +621,43 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         : "一键刷新邮件";
     }
   }
+
+  async function runUpdateCheck({ manual = false } = {}) {
+    try {
+      const result = await checkForUpdate({ api });
+      if (result.updateAvailable) {
+        if (updateBanner && updateBannerText && updateDownloadLink) {
+          updateBannerText.textContent =
+            `发现新版本 ${result.latestVersion}（当前 ${result.currentVersion}）`
+            + (result.notes ? `：${result.notes}` : "");
+          updateDownloadLink.href = result.downloadUrl || "#";
+          updateBanner.hidden = false;
+        }
+        setStatus(status, `发现新版本 ${result.latestVersion}，可点击上方下载`, "success");
+      } else if (manual) {
+        setStatus(
+          status,
+          `已是最新版本（${result.currentVersion || result.latestVersion}）`,
+          "success",
+        );
+      }
+      return result;
+    } catch (error) {
+      if (manual) {
+        setStatus(status, errorMessage(error), "error");
+      }
+      return null;
+    }
+  }
+
+  checkUpdateButton?.addEventListener("click", () => {
+    runUpdateCheck({ manual: true });
+  });
+  updateBannerClose?.addEventListener("click", () => {
+    if (updateBanner) {
+      updateBanner.hidden = true;
+    }
+  });
 
   async function refreshAccounts() {
     await loadAccounts({ api, state });
@@ -1394,6 +1440,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       for (let attempt = 0; ; attempt += 1) {
         try {
           await refreshAccounts();
+          runUpdateCheck();
           break;
         } catch (error) {
           if (!auth.authDisabled

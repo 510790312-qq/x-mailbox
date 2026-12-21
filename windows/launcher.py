@@ -105,6 +105,8 @@ def main() -> None:
         "COOKIE_SECURE": "false",
         "TRUST_PROXY": "false",
         "XIAOPINGGUO_DATA_DIR": str(DATA_DIR),
+        "XIAOPINGGUO_PLATFORM": "windows",
+        "XIAOPINGGUO_VERSION": "2026-12-21b",
     })
 
     from mail_manager import create_app, db
@@ -132,7 +134,7 @@ def main() -> None:
         raise SystemExit(1) from error
 
     print("=" * 56)
-    print("  X邮箱已启动（免密版 2026-12-19a）")
+    print("  X邮箱已启动（免密版 2026-12-21b）")
     print(f"  地址：{url}")
     print("  无需密码，打开即可直接查看（仅本机可访问）")
     print("  导入账号：点「导入账号」，直接粘贴表格数据即可")

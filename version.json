@@ -1,0 +1,12 @@
+{
+  "windows": {
+    "version": "2026-12-21b",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21/x-mailbox-windows-nopassword-v21.zip",
+    "notes": "新增检测更新：仓库发布新版后软件自动提示"
+  },
+  "android": {
+    "version": "1.1.0",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21/x-mailbox-android-v2.apk",
+    "notes": "新增检测更新：仓库发布新版后软件自动提示"
+  }
+}

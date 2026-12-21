@@ -25,7 +25,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">版本 2026-12-19a</p>
+      <p class="hint">版本 2026-12-21b</p>
     </section>
   </main>
 
@@ -36,11 +36,17 @@
         <span><strong>X邮箱</strong><small>X MAILBOX</small></span>
       </a>
       <div class="topbar-actions">
+        <button id="check-update" class="button button-quiet" type="button">检测更新</button>
         <button id="open-google-settings" class="button button-quiet" type="button">谷歌授权设置</button>
         <button id="random-unbound" class="button button-quiet" type="button">随机未绑定</button>
         <button id="logout-button" class="button button-outline" type="button">退出</button>
       </div>
     </header>
+    <div id="update-banner" class="update-banner" hidden>
+      <span id="update-banner-text"></span>
+      <a id="update-download-link" href="#" target="_blank" rel="noopener noreferrer">下载新版本</a>
+      <button id="update-banner-close" class="button button-quiet" type="button">稍后</button>
+    </div>
 
     <main class="workspace">
       <section class="hero-panel">

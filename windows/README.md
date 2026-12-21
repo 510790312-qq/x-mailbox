@@ -8,6 +8,8 @@
 - 支持 Outlook 令牌、Gmail OAuth 令牌/应用专用密码、网易
   163/126/yeah/188/vip 授权码与账号密码后台查邮件。
 - 安卓版见本仓库 `android/` 目录。
+- 启动时自动检测更新（读取仓库根目录 `version.json`），也可点
+  顶栏「检测更新」手动检查。
 
 基于开源项目 [jiuwovo-ai/xiaopingguo](https://github.com/jiuwovo-ai/xiaopingguo)
 二次开发，遵循 GPL-3.0。

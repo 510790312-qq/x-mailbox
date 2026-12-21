@@ -15,5 +15,9 @@
 163/126/yeah/188/vip 授权码；PC 版另支持谷歌/网易账号密码后台查邮件
 （安卓版无此功能，请用授权码/令牌）。
 
+软件启动时会自动读取本仓库的 `version.json` 检测更新，
+有新版会在页面顶部提示并给出下载链接；也可点顶栏「检测更新」手动检查。
+发布新版时更新 `version.json` 并上传 Release 安装包即可。
+
 基于开源项目 [jiuwovo-ai/xiaopingguo](https://github.com/jiuwovo-ai/xiaopingguo)
 二次开发，遵循 GPL-3.0。

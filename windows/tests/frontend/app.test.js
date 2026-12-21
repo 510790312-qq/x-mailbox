@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import {
   checkBound,
+  checkForUpdate,
   deleteAccount,
   deleteAccounts,
   importAccounts,
@@ -250,4 +251,19 @@ test("NetEase authorization-code accounts are parsed", () => {
     clientId: "",
     refreshToken: "",
   });
+});
+
+test("checkForUpdate queries the local update endpoint", async () => {
+  const api = {
+    get: vi.fn(async () => ({
+      updateAvailable: true,
+      latestVersion: "2026-12-22a",
+      currentVersion: "2026-12-21b",
+      downloadUrl: "https://example.test/windows.zip",
+    })),
+  };
+  const result = await checkForUpdate({ api });
+  expect(api.get).toHaveBeenCalledWith("/svc/check-update");
+  expect(result.updateAvailable).toBe(true);
+  expect(result.latestVersion).toBe("2026-12-22a");
 });
