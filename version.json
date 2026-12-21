@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21m",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-12/x-mailbox-windows-setup-v32.exe",
-    "notes": "安卓导航栏改为原生液态玻璃：直接复制 MicMask 的折射透镜着色器（边缘折射+色散），按压放大、滑动选择，透明度滑杆实时控制。",
-    "size": 13314955,
-    "sha256": "cfeccda88b0653892eec2b4fbc74c335ff2e2c15b0149695d9a3586b768c7948"
+    "version": "2026-12-21n",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-13/x-mailbox-windows-setup-v33.exe",
+    "notes": "导航栏背景更透明；修复滚动卡顿与背景残影（按需刷新折射背景）。",
+    "size": 13314084,
+    "sha256": "e8379f42eb3a3407e29236c9034c5a7580f9c0d13d0aee7773c79460cf94cd2f"
   },
   "android": {
-    "version": "1.6.6",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-12/x-mailbox-android-1.6.6.apk",
-    "notes": "安卓导航栏改为原生液态玻璃：直接复制 MicMask 的折射透镜着色器（边缘折射+色散），按压放大、滑动选择，透明度滑杆实时控制。",
+    "version": "1.6.7",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-13/x-mailbox-android-1.6.7.apk",
+    "notes": "导航栏背景更透明；修复滚动卡顿与背景残影（按需刷新折射背景）。",
     "size": 38422141,
-    "sha256": "5a2cd554abfd87f4b2de29262c05f9d96b74b9e5d207b0888d97938de7ff95e9"
+    "sha256": "a7e75ed0259d009f59c243c852ec045208cbaa295636a5ced94efb2c5a506842"
   }
 }

@@ -168,6 +168,7 @@ public class NativeNavView extends View {
             backdrop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         }
         Canvas canvas = new Canvas(backdrop);
+        canvas.clipRect(0, 0, w, h);
         canvas.translate(-getLeft(), -getTop());
         webView.draw(canvas);
     }
@@ -218,7 +219,7 @@ public class NativeNavView extends View {
             canvas.drawRoundRect(bar, barRadius, barRadius, paint);
             paint.setShader(null);
         }
-        int tintAlpha = Math.round((alphaPercent - 30) / 70f * 150f);
+        int tintAlpha = Math.round((alphaPercent - 30) / 70f * 72f);
         paint.setColor(dark
                 ? Color.argb(tintAlpha, 18, 22, 20)
                 : Color.argb(tintAlpha, 255, 255, 255));
@@ -285,8 +286,7 @@ public class NativeNavView extends View {
             canvas.drawText(LABELS[i], cx, h / 2f + dp(20), textPaint);
             canvas.restore();
         }
-        // Keep backdrop fresh while page scrolls under the bar.
-        postInvalidateDelayed(120);
+
     }
 
     private void drawIcon(Canvas canvas, int index, float cx, float cy,

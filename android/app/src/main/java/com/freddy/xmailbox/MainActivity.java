@@ -169,6 +169,12 @@ public class MainActivity extends Activity {
         navParams.bottomMargin = (int) (12 * density);
         nativeNav.setLayoutParams(navParams);
         root.addView(nativeNav);
+        webView.setOnScrollChangeListener(
+                (v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+                    if (nativeNav != null) {
+                        nativeNav.invalidate();
+                    }
+                });
 
         final TextView status = new TextView(this);
         status.setText("X邮箱启动中…");
