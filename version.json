@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-21o",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-14/x-mailbox-windows-setup-v34.exe",
-    "notes": "导航栏透明度真正生效：滑杆直接控制折射背景的显现程度，30% 近乎全透明。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-15/x-mailbox-windows-setup-v34.exe",
+    "notes": "安卓导航栏按 MicMask 原生重做：原样复制其液态玻璃 FloatingBottomBar 组件（Compose + miuix-blur 折射透镜），全部账号/已绑定/令牌失效/设置，滑动选择、按压放大、边缘折射与色散。PC 版无变化（v34）。",
     "size": 13314467,
     "sha256": "5a8a6e5b28c4c0ae1bfaa0914884c9cfa3c15b3aca816175450f23553892d6f5"
   },
   "android": {
-    "version": "1.6.8",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-14/x-mailbox-android-1.6.8.apk",
-    "notes": "导航栏透明度真正生效：滑杆直接控制折射背景的显现程度，30% 近乎全透明。",
-    "size": 38422141,
-    "sha256": "c86e8b9656699983aceef7aa5414b5dd7ee7f3ab3f69d124b9d4040a85e1c5c1"
+    "version": "1.6.9",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-15/x-mailbox-android-1.6.9.apk",
+    "notes": "安卓导航栏按 MicMask 原生重做：原样复制其液态玻璃 FloatingBottomBar 组件（Compose + miuix-blur 折射透镜），全部账号/已绑定/令牌失效/设置，滑动选择、按压放大、边缘折射与色散。PC 版无变化（v34）。",
+    "size": 47760841,
+    "sha256": "0c180a400f5b9920c8affbe13192c6bf0e091eec43addf0262593ad10c4e6f8f"
   }
 }

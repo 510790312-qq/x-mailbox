@@ -56,21 +56,82 @@ def main():
     dex.mkdir(parents=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Dependency jars from the Gradle-resolved runtime classpath
+    # (Compose + miuix for the MicMask liquid-glass nav bar).
+    dep_jars = []
+    dep_native = []  # (arcname, bytes) .so from AARs
+    deps_dir = WORK / "deps"
+    deps_dir.mkdir(parents=True)
+    classpath_file = PROJECT / "app/build/runtime-classpath.txt"
+    if classpath_file.is_file():
+        for line in classpath_file.read_text().splitlines():
+            path = Path(line.strip())
+            if not path.is_file():
+                continue
+            if path.suffix == ".aar":
+                with zipfile.ZipFile(path) as z:
+                    names = z.namelist()
+                    if "classes.jar" in names:
+                        out = deps_dir / f"{path.parent.parent.name}-{path.stem}.jar"
+                        out.write_bytes(z.read("classes.jar"))
+                        dep_jars.append(out)
+                    for name in names:
+                        if name.startswith("jni/") and name.endswith(".so"):
+                            dep_native.append(
+                                ("lib/" + name[len("jni/"):], z.read(name)))
+            elif path.suffix == ".jar":
+                dep_jars.append(path)
+    seen_jars = set()
+    unique_jars = []
+    for jar in dep_jars:
+        if jar.name in seen_jars or "chaquopy_java" in jar.name:
+            continue
+        seen_jars.add(jar.name)
+        unique_jars.append(jar)
+    dep_jars = unique_jars
+    dep_cp = ":".join(str(j) for j in dep_jars)
+
+    # Compile Kotlin (MicMask glass nav + host) with the Compose plugin.
+    kotlin_sources = sorted(
+        (PROJECT / "app/src/main/kotlin").rglob("*.kt"))
+    if kotlin_sources:
+        kotlinc = (BUILD / "local-maven/org/jetbrains/kotlin"
+                   / "kotlin-compiler-embeddable/2.4.21"
+                   / "kotlin-compiler-embeddable-2.4.21.jar")
+        compose_plugin = (BUILD / "local-maven/org/jetbrains/kotlin"
+                          / "kotlin-compose-compiler-plugin-embeddable/2.4.21"
+                          / "kotlin-compose-compiler-plugin-embeddable-2.4.21.jar")
+        stdlib = ":".join(str(BUILD / "local-maven" / rel) for rel in (
+            "org/jetbrains/kotlin/kotlin-stdlib/2.4.21/kotlin-stdlib-2.4.21.jar",
+            "org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.10.2/kotlinx-coroutines-core-jvm-1.10.2.jar",
+            "org/jetbrains/annotations/23.0.0/annotations-23.0.0.jar",
+        ))
+        run([
+            JAVA, "-Xmx2g", "-cp", f"{kotlinc}:{stdlib}",
+            "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler",
+            "-classpath", f"{ANDROID_JAR}:{R_JAR}:{dep_cp}",
+            "-Xplugin=" + str(compose_plugin),
+            "-jvm-target", "17",
+            "-no-stdlib", "-no-reflect",
+            "-d", classes, *kotlin_sources,
+        ])
+
     # Compile Java (MainActivity + R classes from R.jar).
     sources = list((PROJECT / "app/src/main/java").rglob("*.java"))
     run([
         JAVAC, "-source", "17", "-target", "17", "-encoding", "UTF-8",
-        "-cp", f"{ANDROID_JAR}:{CHAQUOPY_JAVA}:{R_JAR}",
+        "-cp", f"{ANDROID_JAR}:{CHAQUOPY_JAVA}:{R_JAR}:{classes}:{dep_cp}",
         "-d", classes, *sources,
     ])
     with zipfile.ZipFile(R_JAR) as z:
         z.extractall(classes)
 
-    # Dex (includes Chaquopy Java runtime classes).
+    # Dex (includes Chaquopy Java runtime + Compose/miuix classes).
     run([
-        JAVA, "-cp", BT / "lib/d8.jar", "com.android.tools.r8.D8",
+        JAVA, "-Xmx2g", "-cp", BT / "lib/d8.jar", "com.android.tools.r8.D8",
         "--release", "--min-api", "24", "--lib", ANDROID_JAR,
-        "--output", dex, *sorted(classes.rglob("*.class")), CHAQUOPY_JAVA,
+        "--output", dex, *sorted(classes.rglob("*.class")),
+        CHAQUOPY_JAVA, *dep_jars,
     ])
 
     # Zip the APK: linked resources + dex + chaquopy assets + jni libs.
@@ -97,6 +158,12 @@ def main():
         for so in sorted(JNI_DIR.rglob("*.so")):
             arc = "lib/" + so.relative_to(JNI_DIR).as_posix()
             apk.write(so, arc, compress_type=zipfile.ZIP_STORED)
+        seen_native = set()
+        for arc, data in dep_native:
+            if arc in seen_native:
+                continue
+            seen_native.add(arc)
+            apk.writestr(arc, data, compress_type=zipfile.ZIP_STORED)
 
     aligned = WORK / "app-aligned.apk"
     run([BT / "zipalign", "-f", "-p", "4", unsigned, aligned])

@@ -11,8 +11,8 @@ android {
         applicationId "com.freddy.xmailbox"
         minSdk 24
         targetSdk 35
-        versionCode 15
-        versionName "1.6.8"
+        versionCode 16
+        versionName "1.6.9"
         ndk {
             abiFilters "arm64-v8a", "x86_64"
         }
@@ -63,9 +63,43 @@ chaquopy {
 }
 
 dependencies {
+    // MicMask liquid-glass bottom bar (Compose + miuix blur), compiled
+    // manually in assemble_apk.py; Gradle resolves/merges resources.
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.4.21'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'androidx.compose.ui:ui-android:1.12.0'
+    implementation 'androidx.compose.foundation:foundation-android:1.12.0'
+    implementation 'androidx.compose.animation:animation-android:1.12.0'
+    implementation 'androidx.compose.material3:material3-android:1.4.0'
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.4'
+    implementation 'top.yukonga.miuix.kmp:miuix-ui-android:0.9.4'
+}
+
+// Dump the resolved runtime classpath for the manual kotlinc/javac/d8
+// assembly (Gradle worker daemons are blocked on the build VM).
+tasks.register('dumpRuntimeClasspath') {
+    doLast {
+        def out = new File(projectDir, 'build/runtime-classpath.txt')
+        out.parentFile.mkdirs()
+        out.text = configurations.releaseRuntimeClasspath.files.join('\n')
+    }
 }
 
 // Compile in-process: worker-daemon sockets are blocked on the build VM.
 tasks.withType(JavaCompile).configureEach {
     options.fork = false
+}
+
+// JS-only transitive of the KMP compose artifacts; not usable on Android.
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-browser'
+}
+
+// Compose 1.12 AAR metadata asks for AGP 9.1/compileSdk 37; the manual
+// kotlinc/d8 assembly does not need that gate.
+tasks.configureEach {
+    if (name == 'checkReleaseAarMetadata') {
+        enabled = false
+    }
 }

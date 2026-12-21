@@ -1,0 +1,186 @@
+package com.freddy.xmailbox
+
+import android.webkit.WebView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
+import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+
+/**
+ * Host for MicMask's FloatingBottomBar (copied verbatim under
+ * com.taocrypt.micmask.ui2.glass, GPL-3.0). The WebView page is the
+ * backdrop, exactly like MicMask's own content layer.
+ */
+object NavState {
+    var alphaPercent by mutableIntStateOf(75)
+    var dark by mutableStateOf(false)
+    var themeColor by mutableStateOf(Color(0xFF17624A))
+    var liquid by mutableStateOf(true)
+    var selected by mutableIntStateOf(0)
+
+    @JvmStatic
+    fun setStyle(alphaPercent: Int, dark: Boolean, themeColorArgb: Int,
+                 liquid: Boolean) {
+        this.alphaPercent = alphaPercent
+        this.dark = dark
+        this.themeColor = Color(themeColorArgb)
+        this.liquid = liquid
+    }
+}
+
+private val tabNames = listOf("all", "bound", "invalid", "mine")
+private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "设置")
+
+private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
+
+private val mailIcon = icon("mail") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(3f, 6f); horizontalLineTo(21f); verticalLineTo(18f)
+        horizontalLineTo(3f); close()
+        moveTo(3.5f, 7f); lineTo(12f, 13f); lineTo(20.5f, 7f)
+    }
+}
+private val shieldIcon = icon("shield") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
+        curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
+        curveTo(8f, 19.5f, 5f, 16f, 5f, 11f)
+        verticalLineTo(5.5f); close()
+        moveTo(9f, 11.5f); lineTo(11.2f, 13.7f); lineTo(15.2f, 9.3f)
+    }
+}
+private val keyIcon = icon("key") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(14.5f, 4.5f)
+        arcTo(4.5f, 4.5f, 0f, true, false, 10f, 9f)
+        arcTo(4.5f, 4.5f, 0f, true, false, 14.5f, 4.5f)
+        moveTo(11f, 12f); lineTo(20f, 21f)
+        moveTo(16.5f, 17.5f); lineTo(19.5f, 14.5f)
+    }
+}
+private val settingsIcon = icon("settings") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(12f, 9f)
+        arcTo(3f, 3f, 0f, true, false, 9f, 12f)
+        arcTo(3f, 3f, 0f, true, false, 12f, 15f)
+        arcTo(3f, 3f, 0f, true, false, 15f, 12f)
+        arcTo(3f, 3f, 0f, true, false, 12f, 9f)
+        moveTo(12f, 2.5f); verticalLineTo(5.5f)
+        moveTo(12f, 18.5f); verticalLineTo(21.5f)
+        moveTo(2.5f, 12f); horizontalLineTo(5.5f)
+        moveTo(18.5f, 12f); horizontalLineTo(21.5f)
+        moveTo(5.3f, 5.3f); lineTo(7.4f, 7.4f)
+        moveTo(16.6f, 16.6f); lineTo(18.7f, 18.7f)
+        moveTo(18.7f, 5.3f); lineTo(16.6f, 7.4f)
+        moveTo(7.4f, 16.6f); lineTo(5.3f, 18.7f)
+    }
+}
+private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, settingsIcon)
+
+@Composable
+fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
+    val controller = remember(NavState.dark, NavState.themeColor) {
+        ThemeController(
+            if (NavState.dark) ColorSchemeMode.MonetDark
+            else ColorSchemeMode.MonetLight,
+            keyColor = NavState.themeColor,
+            paletteStyle = ThemePaletteStyle.TonalSpot,
+        )
+    }
+    MiuixTheme(controller = controller) {
+        val surface = MiuixTheme.colorScheme.surface
+        val backdrop = rememberLayerBackdrop { drawRect(surface); drawContent() }
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop),
+            )
+            FloatingBottomBar(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp)
+                    .graphicsLayer {
+                        alpha = 0.45f + 0.55f *
+                            ((NavState.alphaPercent - 30) / 70f)
+                                .coerceIn(0f, 1f)
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {},
+                selectedIndex = { NavState.selected },
+                onSelected = { i ->
+                    NavState.selected = i
+                    onSelect(tabNames[i])
+                },
+                backdrop = backdrop,
+                onReselect = { onSelect(tabNames[NavState.selected]) },
+                tabsCount = tabNames.size,
+                isBlurEnabled = NavState.liquid,
+                isGaussianBlurEnabled = false,
+            ) {
+                tabLabels.forEachIndexed { i, label ->
+                    FloatingBottomBarItem(
+                        onClick = {
+                            NavState.selected = i
+                            onSelect(tabNames[i])
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 72.dp),
+                    ) {
+                        Icon(
+                            tabIcons[i], label,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            label, fontSize = 11.sp, lineHeight = 14.sp,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Visible,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Java-friendly entry point (MainActivity is Java). */
+fun androidx.compose.ui.platform.ComposeView.setXMailboxContent(
+    webView: WebView,
+    onSelect: (String) -> Unit,
+) {
+    setContent { XMailboxRoot(webView, onSelect) }
+}

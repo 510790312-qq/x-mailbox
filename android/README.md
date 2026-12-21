@@ -18,3 +18,11 @@
 Android SDK 35、Gradle 8.13、本地 Maven 仓库、签名 keystore）。
 产物：`app/build/outputs/apk/release/app-release.apk`，
 包名 `com.freddy.xmailbox`，minSdk 24，arm64-v8a + x86_64。
+
+## 底部导航（MicMask 液态玻璃）
+
+导航栏原样复制自 [Taocrypt/MicMask](https://github.com/Taocrypt/MicMask)
+（GPL-3.0）的 `ui2/glass` 组件（FloatingBottomBar + Lens 折射着色器等，
+其本身源自 Kyant0/AndroidLiquidGlass，Apache-2.0），位于
+`app/src/main/kotlin/com/taocrypt/micmask/ui2/glass/`，使用 Jetpack
+Compose + miuix-blur。宿主在 `com.freddy.xmailbox.NavHost`。
