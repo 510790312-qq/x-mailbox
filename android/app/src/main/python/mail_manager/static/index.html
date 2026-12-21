@@ -25,7 +25,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">安卓版 1.1（2026-12-21b）</p>
+      <p class="hint">安卓版 1.2（2026-12-21c）</p>
     </section>
   </main>
 
@@ -130,6 +130,25 @@
         </nav>
       </section>
     </main>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="主导航" hidden>
+      <span class="bottom-nav-indicator" aria-hidden="true"></span>
+      <button class="bottom-nav-item is-active" type="button" data-nav="accounts" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>
+        <span>邮箱</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-nav="bound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>已绑定</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-nav="import" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        <span>导入</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-nav="settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
+        <span>设置</span>
+      </button>
+    </nav>
   </div>
 
   <p id="app-status" class="app-status" data-tone="neutral" role="status" aria-live="polite"></p>
@@ -200,6 +219,18 @@
         </nav>
       </aside>
       <section id="mail-detail" class="mail-detail" aria-live="polite"></section>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" class="dialog">
+    <div class="dialog-heading">
+      <div><p class="eyebrow">SETTINGS</p><h2>设置</h2></div>
+      <button class="icon-button" type="button" data-close-dialog="#settings-dialog" aria-label="关闭">×</button>
+    </div>
+    <div class="settings-list">
+      <button id="settings-check-update" class="button button-outline" type="button">检测更新</button>
+      <button id="settings-google" class="button button-outline" type="button">谷歌授权设置</button>
+      <button id="settings-random-unbound" class="button button-outline" type="button">随机未绑定</button>
+      <button id="settings-export" class="button button-outline" type="button">导出 JSONL</button>
     </div>
   </dialog>
 </body>

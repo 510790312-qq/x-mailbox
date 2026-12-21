@@ -512,3 +512,79 @@ table { min-width: 900px; }
   border-radius: 999px;
   text-decoration: none;
 }
+
+/* Android bottom navigation: floating soft-glass capsule with a sliding
+   pill indicator (design reference: MicMask ChromeNav). */
+.bottom-nav {
+  --nav-index: 0;
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  width: min(420px, calc(100vw - 24px));
+  height: 64px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 72%);
+  box-shadow: 0 14px 36px rgb(11 60 45 / 22%), inset 0 1px 0 rgb(255 255 255 / 80%);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.bottom-nav[hidden] { display: none; }
+.bottom-nav-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 8px;
+  width: calc((100% - 16px) / 4);
+  border-radius: 999px;
+  background: rgb(11 107 79 / 14%);
+  transform: translateX(calc(var(--nav-index) * 100%));
+  transition: transform .48s cubic-bezier(.22, 1.36, .36, 1);
+  pointer-events: none;
+}
+.bottom-nav-item {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-size: .72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .18s ease, transform .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-nav-item svg { width: 23px; height: 23px; }
+.bottom-nav-item.is-active { color: var(--leaf); }
+.bottom-nav-item:active { transform: scale(.9); }
+body.has-bottom-nav .workspace { padding-bottom: 104px; }
+body.has-bottom-nav .topbar-actions { display: none; }
+.settings-list { display: grid; gap: 10px; padding: 6px 0 2px; }
+.settings-list .button { width: 100%; padding: 13px; }
+
+/* Android: tighter vertical rhythm so more accounts fit on screen. */
+body.has-bottom-nav .topbar { min-height: 0; padding: 8px 14px; }
+body.has-bottom-nav .workspace { padding: 10px 12px 96px; }
+body.has-bottom-nav .hero-panel { padding: 16px; gap: 12px; border-radius: 18px; }
+body.has-bottom-nav .hero-panel h1 { font-size: 1.7rem; }
+body.has-bottom-nav .hero-panel .eyebrow { margin-bottom: 2px; }
+body.has-bottom-nav .hero-panel p { margin: 4px 0 0; }
+body.has-bottom-nav .stats-grid { margin: 10px 0; gap: 10px; }
+body.has-bottom-nav .stat-card { min-height: 0; padding: 12px 14px; border-radius: 14px; }
+body.has-bottom-nav .stat-card strong { font-size: 1.6rem; line-height: 1.15; }
+body.has-bottom-nav .panel-heading,
+body.has-bottom-nav .filter-row { padding: 12px 14px; gap: 10px; }
+body.has-bottom-nav th,
+body.has-bottom-nav td { padding: 8px 10px; }
+body.has-bottom-nav .pagination { padding: 10px 14px; }
+body.has-bottom-nav .update-banner { margin-top: 8px; padding: 10px 12px; }
+body.has-bottom-nav .app-status { bottom: 92px; }

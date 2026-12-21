@@ -338,6 +338,10 @@ export async function loadAccounts({ api, state }) {
 }
 
 
+export function isAndroidApp() {
+  return typeof globalThis.AndroidClipboard?.copy === "function";
+}
+
 export async function checkForUpdate({ api }) {
   return api.get("/svc/check-update");
 }
@@ -484,6 +488,9 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const updateBannerText = doc.querySelector("#update-banner-text");
   const updateDownloadLink = doc.querySelector("#update-download-link");
   const updateBannerClose = doc.querySelector("#update-banner-close");
+  const bottomNav = doc.querySelector("#bottom-nav");
+  const bottomNavItems = [...doc.querySelectorAll("[data-nav]")];
+  const settingsDialog = doc.querySelector("#settings-dialog");
   const mailDialog = doc.querySelector("#mail-dialog");
   const mailList = doc.querySelector("#mail-list");
   const mailDetail = doc.querySelector("#mail-detail");
@@ -658,6 +665,59 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       updateBanner.hidden = true;
     }
   });
+
+  function setActiveNav(name) {
+    const index = bottomNavItems.findIndex((item) => item.dataset.nav === name);
+    if (bottomNav && index >= 0) {
+      bottomNav.style.setProperty("--nav-index", String(index));
+    }
+    for (const item of bottomNavItems) {
+      const active = item.dataset.nav === name;
+      item.classList.toggle("is-active", active);
+      item.setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  if (bottomNav && isAndroidApp()) {
+    bottomNav.hidden = false;
+    doc.body?.classList.add("has-bottom-nav");
+    for (const item of bottomNavItems) {
+      item.addEventListener("click", () => {
+        const name = item.dataset.nav;
+        setActiveNav(name);
+        if (name === "accounts") {
+          boundOnly = false;
+          page = 1;
+          renderAccounts();
+          doc.defaultView?.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (name === "bound") {
+          boundOnly = true;
+          page = 1;
+          renderAccounts();
+          doc.querySelector(".panel")?.scrollIntoView({ behavior: "smooth" });
+        } else if (name === "import") {
+          showDialog(importDialog);
+        } else if (name === "settings" && settingsDialog) {
+          showDialog(settingsDialog);
+        }
+      });
+    }
+    for (const dialog of [importDialog, settingsDialog]) {
+      dialog?.addEventListener("close", () => {
+        setActiveNav(boundOnly ? "bound" : "accounts");
+      });
+    }
+    const delegate = (fromId, toId) => {
+      doc.querySelector(fromId)?.addEventListener("click", () => {
+        closeDialog(settingsDialog);
+        doc.querySelector(toId)?.click();
+      });
+    };
+    delegate("#settings-check-update", "#check-update");
+    delegate("#settings-google", "#open-google-settings");
+    delegate("#settings-random-unbound", "#random-unbound");
+    delegate("#settings-export", "#export-button");
+  }
 
   async function refreshAccounts() {
     await loadAccounts({ api, state });

@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import {
   checkBound,
   checkForUpdate,
+  isAndroidApp,
   deleteAccount,
   deleteAccounts,
   importAccounts,
@@ -266,4 +267,14 @@ test("checkForUpdate queries the local update endpoint", async () => {
   expect(api.get).toHaveBeenCalledWith("/svc/check-update");
   expect(result.updateAvailable).toBe(true);
   expect(result.latestVersion).toBe("2026-12-22a");
+});
+
+test("isAndroidApp detects the Android clipboard bridge", () => {
+  expect(isAndroidApp()).toBe(false);
+  globalThis.AndroidClipboard = { copy: () => true };
+  try {
+    expect(isAndroidApp()).toBe(true);
+  } finally {
+    delete globalThis.AndroidClipboard;
+  }
 });
