@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21k",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-10/x-mailbox-windows-setup-v30.exe",
-    "notes": "导航栏液态玻璃真实折射（SVG 位移滤镜扭曲背景光线）+ 色散边缘；透明度更明显。",
-    "size": 13317348,
-    "sha256": "4b8aac6d3dcbc382f69b906bfac88ad481cbbc878b09b0a2101a4950ee91bd9d"
+    "version": "2026-12-21l",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-11/x-mailbox-windows-setup-v31.exe",
+    "notes": "导航栏液态玻璃真实折射；透明度大幅增强（30% 近乎全透明）；滑杆不再超出轨道。",
+    "size": 13315062,
+    "sha256": "55b63015adc1d26eaa57127b0fefa9ad892a6051fe4c2937f3024d1a641ab25c"
   },
   "android": {
-    "version": "1.6.4",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-10/x-mailbox-android-1.6.4.apk",
-    "notes": "导航栏液态玻璃真实折射（SVG 位移滤镜扭曲背景光线）+ 色散边缘；透明度更明显。",
+    "version": "1.6.5",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-11/x-mailbox-android-1.6.5.apk",
+    "notes": "导航栏液态玻璃真实折射；透明度大幅增强（30% 近乎全透明）；滑杆不再超出轨道。",
     "size": 38422141,
-    "sha256": "bed9baa7cd6f51334eb9e5e80b09377291c86594069e5f4173fbc706a12dc39b"
+    "sha256": "cfd45990e3e99a0282c708b111a217489d5b9b00c0a4bb4e2c4b7447a41c1c36"
   }
 }

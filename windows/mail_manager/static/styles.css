@@ -1128,3 +1128,23 @@ body.glass-liquid .bottom-nav-indicator {
     inset -2px 0 0 rgb(90 160 255 / 28%),
     0 10px 24px rgb(11 60 45 / 22%);
 }
+
+/* Slider thumb must not overshoot the track; nav tint much clearer */
+.settings-card input[type="range"] {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+body.glass-liquid .bottom-nav {
+  background: rgb(255 255 255 / calc((var(--nav-alpha, 75%) - 30%) * .5)) !important;
+}
+body.dark.glass-liquid .bottom-nav {
+  background: rgb(20 24 22 / calc((var(--nav-alpha, 75%) - 30%) * .65)) !important;
+}
+body.glass-frosted .bottom-nav {
+  background: rgb(248 250 249 / calc((var(--nav-alpha, 75%) - 30%) * .9)) !important;
+}
+body.dark.glass-frosted .bottom-nav {
+  background: rgb(28 32 30 / calc((var(--nav-alpha, 75%) - 30%) * .9)) !important;
+}
