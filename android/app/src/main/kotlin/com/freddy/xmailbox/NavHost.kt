@@ -70,14 +70,14 @@ private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVect
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
 
 private val mailIcon = icon("mail") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
         moveTo(3f, 6f); horizontalLineTo(21f); verticalLineTo(18f)
         horizontalLineTo(3f); close()
         moveTo(3.5f, 7f); lineTo(12f, 13f); lineTo(20.5f, 7f)
     }
 }
 private val shieldIcon = icon("shield") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
         moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
         curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
         curveTo(8f, 19.5f, 5f, 16f, 5f, 11f)
@@ -86,7 +86,7 @@ private val shieldIcon = icon("shield") {
     }
 }
 private val keyIcon = icon("key") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
         moveTo(14.5f, 4.5f)
         arcTo(4.5f, 4.5f, 0f, true, false, 10f, 9f)
         arcTo(4.5f, 4.5f, 0f, true, false, 14.5f, 4.5f)
@@ -95,7 +95,7 @@ private val keyIcon = icon("key") {
     }
 }
 private val settingsIcon = icon("settings") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
         moveTo(12f, 9f)
         arcTo(3f, 3f, 0f, true, false, 9f, 12f)
         arcTo(3f, 3f, 0f, true, false, 12f, 15f)
@@ -133,20 +133,39 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
         var snapshot by remember { mutableStateOf<Bitmap?>(null) }
         var snapshotTop by remember { mutableIntStateOf(0) }
         LaunchedEffect(webView) {
+            // PixelCopy grabs the real composited pixels;
+            // webView.draw() returns blank/white under hardware
+            // acceleration, which killed the edge refraction.
+            val activity = webView.context as? android.app.Activity
             while (true) {
                 delay(500)
                 val w = webView.width
                 val h = webView.height
-                if (w > 0 && h > 0) {
-                    val stripH = h
-                    val top = h - stripH
+                if (activity != null && w > 0 && h > 0) {
                     val bitmap = Bitmap.createBitmap(
-                        w, stripH, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(bitmap)
-                    canvas.translate(0f, -top.toFloat())
-                    webView.draw(canvas)
-                    snapshotTop = top
-                    snapshot = bitmap
+                        w, h, Bitmap.Config.ARGB_8888)
+                    val location = IntArray(2)
+                    webView.getLocationInWindow(location)
+                    val rect = android.graphics.Rect(
+                        location[0], location[1],
+                        location[0] + w, location[1] + h)
+                    val done = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                    try {
+                        android.view.PixelCopy.request(
+                            activity.window, rect, bitmap,
+                            { result ->
+                                done.complete(
+                                    result == android.view.PixelCopy.SUCCESS)
+                            },
+                            android.os.Handler(
+                                android.os.Looper.getMainLooper()))
+                        if (done.await()) {
+                            snapshotTop = 0
+                            snapshot = bitmap
+                        }
+                    } catch (e: Exception) {
+                        // Keep previous snapshot.
+                    }
                 }
             }
         }
@@ -173,7 +192,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     // magnification scales the bar/indicator beyond
                     // its layout bounds and was cut off at the
                     // bottom screen edge.
-                    .padding(bottom = 48.dp)
+                    .padding(bottom = 72.dp)
                     .graphicsLayer {
                         clip = false
                         alpha = 0.45f + 0.55f *
@@ -205,7 +224,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     ) {
                         val itemColor = if (i == NavState.selected)
                             NavState.themeColor
-                        else if (NavState.dark) Color.White else Color.Black
+                        else if (NavState.dark) Color(0xFFF2F5F3) else Color(0xFF44524B)
                         Icon(
                             tabIcons[i], label,
                             tint = itemColor,

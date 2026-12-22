@@ -4,8 +4,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${VERSION:-2026-12-21p}"
-PKG_VERSION="${PKG_VERSION:-v35}"
+VERSION="${VERSION:-2026-12-22a}"
+PKG_VERSION="${PKG_VERSION:-v36}"
 STAGED="$HOME/workspace/xiaopingguo-windows-build/x-mailbox-windows"
 OUT="${OUT:-$HOME/workspace/your_files/x-mailbox-windows-setup-${PKG_VERSION}.exe}"
 MAKENSIS="${MAKENSIS:-$HOME/workspace/nsis/extracted/usr/bin/makensis}"

@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-21p",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-19/x-mailbox-windows-setup-v35.exe",
-    "notes": "更新检测多镜像源不再超时；长按邮箱标记/取消绑定，短按查邮件；邮件查看界面自适应手机屏幕；账号清单标题与搜索栏滚动悬浮顶部；导航栏上移不再裁切，字体颜色明确，毛玻璃高斯模糊，边缘折射。",
-    "size": 13317054,
-    "sha256": "84b80d52cd8c01a74436929795f5dc800f7f8a002f59cd89e3d53744e678a39a"
+    "version": "2026-12-22a",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-20/x-mailbox-windows-setup-v36.exe",
+    "notes": "深修：导航栏底部间距72dp防裁切、图标颜色修复、PixelCopy真实背景折射；账号清单悬浮固定；邮件界面严格自适应不超屏。",
+    "size": 13316497,
+    "sha256": "68cccf041f4536408280b9691b8b866d0ee45c1faf24b54283b6c256e9f71b95"
   },
   "android": {
-    "version": "1.6.12",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-19/x-mailbox-android-1.6.12.apk",
-    "notes": "更新检测多镜像源不再超时；长按邮箱标记/取消绑定，短按查邮件；邮件查看界面自适应手机屏幕；账号清单标题与搜索栏滚动悬浮顶部；导航栏上移不再裁切，字体颜色明确，毛玻璃高斯模糊，边缘折射。",
+    "version": "1.6.13",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-20/x-mailbox-android-1.6.13.apk",
+    "notes": "深修：导航栏底部间距72dp防裁切、图标颜色修复、PixelCopy真实背景折射；账号清单悬浮固定；邮件界面严格自适应不超屏。",
     "size": 47777225,
-    "sha256": "a215f3d6146057f8e821ecd01ca2bb3f6c7a9110c1e8ef554bfed07753240355"
+    "sha256": "3fc8085fb85e5af56a869b70852f5ff4d0517b202c3a63609d6410c20c81a0a6"
   }
 }
