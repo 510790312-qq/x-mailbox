@@ -133,3 +133,43 @@ def test_fetch_manifest_all_mirrors_fail(monkeypatch):
         raise AssertionError("should have raised")
     except update_check.UpdateCheckFailed as error:
         assert "检测更新失败" in str(error)
+
+
+def test_fetch_manifest_fresh_source_short_circuits(monkeypatch):
+    from mail_manager import update_check
+
+    calls = []
+
+    def fake_fetch(url):
+        calls.append(url)
+        return MANIFEST
+
+    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
+    assert update_check.fetch_manifest() == MANIFEST
+    assert calls == [update_check.FRESH_MANIFEST_URLS[0]]
+
+
+def test_fetch_manifest_picks_newest_among_stale_mirrors(monkeypatch):
+    from mail_manager import update_check
+
+    stale = {
+        "windows": {"version": "2026-12-21o"},
+        "android": {"version": "1.6.11"},
+    }
+    newer = {
+        "windows": {"version": "2026-12-22b"},
+        "android": {"version": "1.6.15"},
+    }
+    by_url = {
+        update_check.MANIFEST_URLS[2]: stale,
+        update_check.MANIFEST_URLS[3]: newer,
+        update_check.MANIFEST_URLS[4]: stale,
+    }
+
+    def fake_fetch(url):
+        if url in update_check.FRESH_MANIFEST_URLS:
+            raise TimeoutError("timed out")
+        return by_url[url]
+
+    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
+    assert update_check.fetch_manifest() == newer

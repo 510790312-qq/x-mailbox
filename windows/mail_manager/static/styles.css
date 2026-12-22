@@ -1266,3 +1266,41 @@ dialog.mail-dialog {
   font-size: clamp(1.05rem, 5.5vw, 2rem);
 }
 .mail-dialog .folder-tabs { flex-wrap: wrap; max-width: 100%; }
+
+/* 1.6.16: one sticky block — 账号清单标题+按钮 on top, 搜索栏紧贴固定
+   below it, together floating; list scrolls underneath without being
+   covered (thead sticks below the whole block, opaque backgrounds). */
+.sticky-account-header {
+  position: sticky !important;
+  top: env(safe-area-inset-top, 0px) !important;
+  z-index: 8 !important;
+  background: var(--paper-light) !important;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 6px 12px -8px rgb(23 60 45 / 25%);
+}
+.sticky-account-header .panel-heading,
+.sticky-account-header .filter-row {
+  position: static !important;
+  top: auto !important;
+}
+body.dark .sticky-account-header { background: #101312 !important; }
+body.has-bottom-nav .table-scroll { overflow: visible !important; }
+thead th {
+  top: calc(env(safe-area-inset-top, 0px) +
+    var(--sticky-header-height, 176px)) !important;
+  z-index: 5 !important;
+  background: #f1f6f2 !important;
+}
+body.dark thead th { background: #101312 !important; }
+
+/* 1.6.16: narrower 邮箱 and 验证码 columns, room for buttons */
+.account-email { max-width: 180px !important; }
+body.has-bottom-nav .account-email { max-width: 34vw !important; }
+.account-code { min-width: 0 !important; width: 96px; }
+body.has-bottom-nav .account-code { width: 84px; }
+.verification-code { padding: 5px 8px !important; letter-spacing: .04em; }
+.verification-code-time { font-size: .66rem; white-space: normal; }
+th, td { padding-inline: 10px; }
+body.has-bottom-nav th, body.has-bottom-nav td { padding-inline: 7px; }
+.account-email-link { max-width: 150px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.has-bottom-nav .account-email-link { max-width: 30vw !important; }

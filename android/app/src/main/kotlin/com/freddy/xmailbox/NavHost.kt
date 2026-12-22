@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -218,16 +220,27 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 factory = { webView },
                 modifier = Modifier.fillMaxSize(),
             )
-            FloatingBottomBar(
+            // Larger drawing area for the bar: the selected capsule
+            // magnifies to 78/56 = 1.39x on press, overflowing the
+            // component's own 64dp bounds on all four sides, where
+            // ancestor layers clipped it. The wrapper gives it a
+            // 128dp-tall, full-width, clip=false stage and the bar
+            // itself carries 24dp padding inside its graphics layer,
+            // so the magnified capsule draws complete. MicMask glass
+            // files unchanged.
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(128.dp)
                     .navigationBarsPadding()
-                    // Extra clearance + no clipping: the press
-                    // magnification scales the bar/indicator beyond
-                    // its layout bounds and was cut off at the
-                    // bottom screen edge.
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 16.dp, bottom = 28.dp)
+                    .graphicsLayer { clip = false },
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+            FloatingBottomBar(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 24.dp, bottom = 24.dp)
                     .graphicsLayer {
                         clip = false
                         // Floor at 0.8: this alpha applies to the
@@ -275,6 +288,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                         )
                     }
                 }
+            }
             }
         }
     }

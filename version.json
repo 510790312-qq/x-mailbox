@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-22b",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-22/x-mailbox-windows-setup-v37.exe",
-    "notes": "导航栏：背景快照改镜像填充+半透明，不再灰块盖图标；默认白色图标文字、选中主题色、深色玻璃；四边留足放大空间胶囊不裁切。悬浮账号清单不再冲进状态栏。邮件弹窗不超屏、长邮箱换行。PC v37 同步前端修复。",
-    "size": 13315532,
-    "sha256": "8cdd08dbf05cf12d47161db96c45a57e9706dce17abe0a2c2beca5ab4ed80e7f"
+    "version": "2026-12-22c",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-23/x-mailbox-windows-setup-v38.exe",
+    "notes": "检查更新修复：改走 GitHub API/githack 实时源，CDN 镜像只作备用且取最新清单，不再被缓存旧版本挡住。导航栏选中胶囊放大绘制区域加大四边完整。账号清单标题+按钮在上、搜索栏紧贴其下一起悬浮，不遮挡列表。邮箱栏和验证码栏变窄。旧版这次请手动装 1.6.16，之后检测更新正常。",
+    "size": 13313988,
+    "sha256": "d0da14fe6ce8970f7afd606ca55245c8e514d5c5e4da17cfd0eabea94dc9cb5a"
   },
   "android": {
-    "version": "1.6.15",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-22/x-mailbox-android-1.6.15.apk",
-    "notes": "导航栏：背景快照改镜像填充+半透明，不再灰块盖图标；默认白色图标文字、选中主题色、深色玻璃；四边留足放大空间胶囊不裁切。悬浮账号清单不再冲进状态栏。邮件弹窗不超屏、长邮箱换行。PC v37 同步前端修复。",
+    "version": "1.6.16",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-23/x-mailbox-android-1.6.16.apk",
+    "notes": "检查更新修复：改走 GitHub API/githack 实时源，CDN 镜像只作备用且取最新清单，不再被缓存旧版本挡住。导航栏选中胶囊放大绘制区域加大四边完整。账号清单标题+按钮在上、搜索栏紧贴其下一起悬浮，不遮挡列表。邮箱栏和验证码栏变窄。旧版这次请手动装 1.6.16，之后检测更新正常。",
     "size": 47777225,
-    "sha256": "ca43e7bc33ba8cfd7158868f801cd4b84e9909a3c2d9f3108516c7d22edb2b84"
+    "sha256": "f26ee4c8a3583ee27fc661aacf0a3bbb13f41b32fcfff9c4e6cac5d6acf25241"
   }
 }

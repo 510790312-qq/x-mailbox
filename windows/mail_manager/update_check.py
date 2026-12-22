@@ -7,6 +7,7 @@ PC/Android copies pick it up on startup or via the 检测更新 button.
 
 import os
 import re
+import time
 
 import requests
 from flask import Blueprint, Flask, current_app, jsonify
@@ -16,9 +17,17 @@ DEFAULT_MANIFEST_URL = (
 )
 
 # raw.githubusercontent.com is slow or blocked on some networks (freddy hit
-# "request timed out" and missed an update), so try CDN mirrors first and
-# fall back through the list; first success wins.
-MANIFEST_URLS = (
+# "request timed out"), and the jsDelivr/statically CDN mirrors cache the
+# branch file for hours/days, so a stale mirror as first success hid new
+# releases ("检查更新，识别不到新版本"). The GitHub API and githack serve
+# the current file (max-age=60), so they go first; the caching mirrors are
+# only fallbacks and, when used, all are queried and the newest manifest
+# wins so one stale mirror cannot mask a newer one.
+FRESH_MANIFEST_URLS = (
+    "https://api.github.com/repos/510790312-qq/x-mailbox/contents/version.json?ref=main",
+    "https://raw.githack.com/510790312-qq/x-mailbox/main/version.json",
+)
+MANIFEST_URLS = FRESH_MANIFEST_URLS + (
     "https://cdn.jsdelivr.net/gh/510790312-qq/x-mailbox@main/version.json",
     "https://cdn.statically.io/gh/510790312-qq/x-mailbox/main/version.json",
     DEFAULT_MANIFEST_URL,
@@ -47,10 +56,17 @@ def is_newer(latest: str, current: str) -> bool:
 
 
 def _fetch_one(url: str) -> dict:
+    separator = "&" if "?" in url else "?"
     response = requests.get(
-        url,
+        f"{url}{separator}t={int(time.time())}",
         timeout=6,
-        headers={"User-Agent": "X-Mailbox-UpdateCheck"},
+        headers={
+            "User-Agent": "X-Mailbox-UpdateCheck",
+            # GitHub API returns the raw file with this Accept header;
+            # harmless for the other sources.
+            "Accept": "application/vnd.github.raw+json",
+            "Cache-Control": "no-cache",
+        },
     )
     response.raise_for_status()
     data = response.json()
@@ -59,17 +75,42 @@ def _fetch_one(url: str) -> dict:
     return data
 
 
+def _manifest_rank(manifest: dict) -> tuple:
+    return (
+        parse_version(str((manifest.get("android") or {}).get("version") or "")),
+        parse_version(str((manifest.get("windows") or {}).get("version") or "")),
+    )
+
+
 def fetch_manifest(url: str | None = None) -> dict:
-    # An explicit override (env var / tests) is tried alone; otherwise
-    # walk the mirror list so one blocked host cannot hide an update.
-    urls = (url,) if url and url != DEFAULT_MANIFEST_URL else MANIFEST_URLS
+    # An explicit override (env var / tests) is tried alone. Otherwise the
+    # fresh sources are authoritative: first success returns immediately.
+    # If both are unreachable, query every caching mirror and return the
+    # newest manifest, so a stale cached copy cannot hide an update.
+    if url and url != DEFAULT_MANIFEST_URL:
+        try:
+            return _fetch_one(url)
+        except Exception as error:
+            raise UpdateCheckFailed(
+                "检测更新失败：无法连接更新服务器，请检查网络后重试"
+            ) from error
     last_error = None
-    for candidate in urls:
+    for candidate in FRESH_MANIFEST_URLS:
         try:
             return _fetch_one(candidate)
         except Exception as error:  # network, HTTP, or bad JSON
             last_error = error
+    best = None
+    for candidate in MANIFEST_URLS[len(FRESH_MANIFEST_URLS):]:
+        try:
+            manifest = _fetch_one(candidate)
+        except Exception as error:
+            last_error = error
             continue
+        if best is None or _manifest_rank(manifest) > _manifest_rank(best):
+            best = manifest
+    if best is not None:
+        return best
     raise UpdateCheckFailed(
         "检测更新失败：无法连接更新服务器，请检查网络后重试"
     ) from last_error

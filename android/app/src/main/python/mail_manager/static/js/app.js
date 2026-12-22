@@ -1286,11 +1286,20 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         "--panel-heading-height", `${heading.offsetHeight}px`);
       doc.documentElement?.style.setProperty(
         "--sticky-header-height",
-        `${heading.offsetHeight + (filter?.offsetHeight || 0)}px`);
+        `${doc.querySelector(".sticky-account-header")?.offsetHeight ||
+          heading.offsetHeight + (filter?.offsetHeight || 0)}px`);
     }
   };
   syncStickyOffset();
   globalThis.addEventListener?.("resize", syncStickyOffset);
+  if (typeof ResizeObserver !== "undefined") {
+    const stickyObserver = new ResizeObserver(syncStickyOffset);
+    for (const selector of [".sticky-account-header", ".panel-heading",
+                            ".filter-row"]) {
+      const element = doc.querySelector(selector);
+      if (element) stickyObserver.observe(element);
+    }
+  }
 
   rows.addEventListener("change", (event) => {
     const selection = event.target.closest(".account-select");
