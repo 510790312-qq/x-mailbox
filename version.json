@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-21o",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-16/x-mailbox-windows-setup-v34.exe",
-    "notes": "修复页面闪白：导航栏折射背景改为定时快照，不再逐帧录制 WebView；MicMask 液态玻璃导航保持不变。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-17/x-mailbox-windows-setup-v34.exe",
+    "notes": "导航栏点击放大不再被底部裁切（加大底部间距、允许溢出绘制）；账号列表字体颜色加深清晰；导航栏背景高斯模糊开启，边缘折射背景改为整页快照。",
     "size": 13314467,
     "sha256": "5a8a6e5b28c4c0ae1bfaa0914884c9cfa3c15b3aca816175450f23553892d6f5"
   },
   "android": {
-    "version": "1.6.10",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-16/x-mailbox-android-1.6.10.apk",
-    "notes": "修复页面闪白：导航栏折射背景改为定时快照，不再逐帧录制 WebView；MicMask 液态玻璃导航保持不变。",
+    "version": "1.6.11",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-17/x-mailbox-android-1.6.11.apk",
+    "notes": "导航栏点击放大不再被底部裁切（加大底部间距、允许溢出绘制）；账号列表字体颜色加深清晰；导航栏背景高斯模糊开启，边缘折射背景改为整页快照。",
     "size": 47777225,
-    "sha256": "c595e311514af5c865840182e56bf5a68a2ec7434d6d7c2c17bcf2d427a2fd03"
+    "sha256": "dc07713ac87777a8c49b923f8e3266fd5c63286b16a41950f359354eb894818d"
   }
 }

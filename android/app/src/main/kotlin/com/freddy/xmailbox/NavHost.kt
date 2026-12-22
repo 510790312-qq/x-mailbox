@@ -138,8 +138,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 val w = webView.width
                 val h = webView.height
                 if (w > 0 && h > 0) {
-                    val stripH = minOf(h, (220 * webView.resources
-                        .displayMetrics.density).toInt())
+                    val stripH = h
                     val top = h - stripH
                     val bitmap = Bitmap.createBitmap(
                         w, stripH, Bitmap.Config.ARGB_8888)
@@ -170,8 +169,13 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 12.dp)
+                    // Extra clearance + no clipping: the press
+                    // magnification scales the bar/indicator beyond
+                    // its layout bounds and was cut off at the
+                    // bottom screen edge.
+                    .padding(bottom = 28.dp)
                     .graphicsLayer {
+                        clip = false
                         alpha = 0.45f + 0.55f *
                             ((NavState.alphaPercent - 30) / 70f)
                                 .coerceIn(0f, 1f)
@@ -189,7 +193,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 onReselect = { onSelect(tabNames[NavState.selected]) },
                 tabsCount = tabNames.size,
                 isBlurEnabled = NavState.liquid,
-                isGaussianBlurEnabled = false,
+                isGaussianBlurEnabled = true,
             ) {
                 tabLabels.forEachIndexed { i, label ->
                     FloatingBottomBarItem(
