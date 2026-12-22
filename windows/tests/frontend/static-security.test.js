@@ -49,3 +49,19 @@ test("credentials never appear in URL construction", async () => {
     expect(source, name).not.toMatch(/URLSearchParams\s*\([^)]*(?:token|password)/i);
   }
 });
+
+
+test("verification code column fits received time on one line", async () => {
+  const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
+  const tail = css.slice(css.indexOf("1.6.17: 验证码栏自适应"));
+  expect(tail).toMatch(/\.account-code\s*\{[^}]*width:\s*auto\s*!important/);
+  expect(tail).toMatch(/\.account-code\s*\{[^}]*min-width:\s*138px\s*!important/);
+  expect(tail).toMatch(
+    /body\.has-bottom-nav \.account-code\s*\{[^}]*min-width:\s*132px\s*!important/,
+  );
+  expect(tail).toMatch(
+    /\.verification-code-time\s*\{[^}]*white-space:\s*nowrap\s*!important/,
+  );
+  // 邮箱栏 stays narrow (1.6.16 rule retained)
+  expect(css).toMatch(/body\.has-bottom-nav \.account-email-link \{ max-width: 30vw !important; \}/);
+});

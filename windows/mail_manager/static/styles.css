@@ -1304,3 +1304,22 @@ th, td { padding-inline: 10px; }
 body.has-bottom-nav th, body.has-bottom-nav td { padding-inline: 7px; }
 .account-email-link { max-width: 150px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.has-bottom-nav .account-email-link { max-width: 30vw !important; }
+
+/* 1.6.17: 验证码栏自适应 — column sizes to its content so the received
+   time under the code shows complete on one line, never wraps.
+   (1.6.16 fixed it at 84-96px with wrapping, squeezing the timestamp.)
+   邮箱栏 stays narrow as in 1.6.16. */
+.account-code {
+  width: auto !important;
+  min-width: 138px !important;
+  white-space: nowrap !important;
+}
+body.has-bottom-nav .account-code {
+  width: auto !important;
+  min-width: 132px !important;
+}
+.verification-code { white-space: nowrap !important; }
+.verification-code-time {
+  white-space: nowrap !important;
+  overflow: visible !important;
+}

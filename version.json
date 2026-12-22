@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-22c",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-23/x-mailbox-windows-setup-v38.exe",
-    "notes": "检查更新修复：改走 GitHub API/githack 实时源，CDN 镜像只作备用且取最新清单，不再被缓存旧版本挡住。导航栏选中胶囊放大绘制区域加大四边完整。账号清单标题+按钮在上、搜索栏紧贴其下一起悬浮，不遮挡列表。邮箱栏和验证码栏变窄。旧版这次请手动装 1.6.16，之后检测更新正常。",
-    "size": 13313988,
-    "sha256": "d0da14fe6ce8970f7afd606ca55245c8e514d5c5e4da17cfd0eabea94dc9cb5a"
+    "version": "2026-12-22d",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-24/x-mailbox-windows-setup-v39.exe",
+    "notes": "验证码栏自适应宽度，底下收到时间完整单行显示、不换行；邮箱栏保持窄。",
+    "size": 13319254,
+    "sha256": "82baaf97ef9b735ef7da02396bf63a893f207df58855d48deb2d9b522b1d3206"
   },
   "android": {
-    "version": "1.6.16",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-23/x-mailbox-android-1.6.16.apk",
-    "notes": "检查更新修复：改走 GitHub API/githack 实时源，CDN 镜像只作备用且取最新清单，不再被缓存旧版本挡住。导航栏选中胶囊放大绘制区域加大四边完整。账号清单标题+按钮在上、搜索栏紧贴其下一起悬浮，不遮挡列表。邮箱栏和验证码栏变窄。旧版这次请手动装 1.6.16，之后检测更新正常。",
+    "version": "1.6.17",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-24/x-mailbox-android-1.6.17.apk",
+    "notes": "验证码栏自适应宽度，底下收到时间完整单行显示、不换行；邮箱栏保持窄。",
     "size": 47777225,
-    "sha256": "f26ee4c8a3583ee27fc661aacf0a3bbb13f41b32fcfff9c4e6cac5d6acf25241"
+    "sha256": "cec7fa9f3f49c0d34263da1744c550fe47df74aa75b026560fabe4826d27949d"
   }
 }
