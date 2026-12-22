@@ -1234,3 +1234,35 @@ thead th {
   top: var(--sticky-header-height, 176px) !important;
   z-index: 5 !important;
 }
+
+/* 1.6.15: sticky header stays below the status bar, opaque */
+.panel-heading {
+  top: env(safe-area-inset-top, 0px) !important;
+  background: var(--paper-light) !important;
+}
+.filter-row {
+  top: calc(env(safe-area-inset-top, 0px) + var(--panel-heading-height, 118px)) !important;
+  background: #fbfcfb !important;
+}
+body.dark .panel-heading, body.dark .filter-row { background: #101312 !important; }
+thead th {
+  top: calc(env(safe-area-inset-top, 0px) + var(--sticky-header-height, 176px)) !important;
+}
+
+/* 1.6.15: mail dialog never wider than screen, long email wraps */
+dialog.mail-dialog {
+  inset: 0 !important;
+  margin: auto !important;
+  width: calc(100vw - 16px) !important;
+  max-width: calc(100vw - 16px) !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+.mail-dialog-heading { min-width: 0; flex-wrap: wrap; }
+.mail-dialog-heading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: clamp(1.05rem, 5.5vw, 2rem);
+}
+.mail-dialog .folder-tabs { flex-wrap: wrap; max-width: 100%; }

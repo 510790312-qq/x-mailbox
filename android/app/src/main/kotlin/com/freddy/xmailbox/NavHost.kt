@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -117,8 +118,9 @@ private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, settingsIcon)
 fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
     val controller = remember(NavState.dark, NavState.themeColor) {
         ThemeController(
-            if (NavState.dark) ColorSchemeMode.MonetDark
-            else ColorSchemeMode.MonetLight,
+            // Always dark glass: tab content is white by default
+            // (selected = theme colour), readable on dark glass.
+            ColorSchemeMode.MonetDark,
             keyColor = NavState.themeColor,
             paletteStyle = ThemePaletteStyle.TonalSpot,
         )
@@ -161,37 +163,28 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                                 android.os.Looper.getMainLooper()))
                         if (done.await()) {
                             // PixelCopy captures the whole window,
-                            // including the nav bar itself; feeding
-                            // that back as the backdrop created a
-                            // solid grey blob hiding the icons.
-                            // Erase the bar zone, filling it with
-                            // the page colour sampled just above it.
+                            // including the nav bar itself. The
+                            // backdrop is drawn over the bar content,
+                            // so an opaque snapshot (1.6.13/1.6.14
+                            // filled the bar zone with a solid
+                            // sampled grey) buried the icons/labels
+                            // under a grey capsule. Mirror the page
+                            // rows just above the bar into the bar
+                            // zone instead, so the backdrop looks
+                            // like the page behind the glass, and
+                            // draw it semi-transparent below.
                             val density = webView.resources
                                 .displayMetrics.density
                             val zone = (120 * density).toInt()
-                                .coerceAtMost(h)
-                            val sampleY = (h - zone - 2)
-                                .coerceAtLeast(0)
-                            var r = 0L; var g = 0L; var b = 0L
-                            var n = 0
-                            var x = 0
-                            while (x < w) {
-                                val c = bitmap.getPixel(x, sampleY)
-                                r += android.graphics.Color.red(c)
-                                g += android.graphics.Color.green(c)
-                                b += android.graphics.Color.blue(c)
-                                n++; x += 16
+                                .coerceAtMost(h / 2)
+                            val row = IntArray(w)
+                            for (i in 0 until zone) {
+                                val srcY = h - zone - 1 - i
+                                if (srcY < 0) break
+                                bitmap.getPixels(row, 0, w, 0, srcY, w, 1)
+                                bitmap.setPixels(
+                                    row, 0, w, 0, h - zone + i, w, 1)
                             }
-                            val fill = if (n > 0) android.graphics.Color
-                                .rgb((r / n).toInt(), (g / n).toInt(),
-                                     (b / n).toInt())
-                                else android.graphics.Color.WHITE
-                            Canvas(bitmap).drawRect(
-                                0f, (h - zone).toFloat(),
-                                w.toFloat(), h.toFloat(),
-                                android.graphics.Paint().apply {
-                                    color = fill
-                                })
                             snapshotTop = 0
                             snapshot = bitmap
                         }
@@ -204,14 +197,23 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
         val backdrop = rememberLayerBackdrop {
             drawRect(surface)
             snapshot?.let { bitmap ->
+                // Semi-transparent: an opaque backdrop is drawn
+                // over the bar's icons/labels and hides them
+                // (the 1.6.13/1.6.14 grey blob). At low alpha the
+                // page still refracts through the glass edges
+                // while the tab content stays clearly visible. Alpha 0.18 keeps the glass transparent.
                 drawImage(
                     image = bitmap.asImageBitmap(),
                     dstOffset = IntOffset(0, snapshotTop),
                     dstSize = IntSize(bitmap.width, bitmap.height),
+                    alpha = 0.18f,
                 )
             }
         }
-        Box(Modifier.fillMaxSize()) {
+        // statusBarsPadding: Compose content ignores the root
+        // View's padding, so without this the page (and the sticky
+        // account-list header at top:0) slides under the status bar.
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
             AndroidView(
                 factory = { webView },
                 modifier = Modifier.fillMaxSize(),
@@ -224,10 +226,14 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     // magnification scales the bar/indicator beyond
                     // its layout bounds and was cut off at the
                     // bottom screen edge.
-                    .padding(bottom = 20.dp)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 16.dp, bottom = 28.dp)
                     .graphicsLayer {
                         clip = false
-                        alpha = 0.45f + 0.55f *
+                        // Floor at 0.8: this alpha applies to the
+                        // whole bar including icons/labels, and a
+                        // low slider value washed them out.
+                        alpha = 0.8f + 0.2f *
                             ((NavState.alphaPercent - 30) / 70f)
                                 .coerceIn(0f, 1f)
                     }
@@ -256,7 +262,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     ) {
                         val itemColor = if (i == NavState.selected)
                             NavState.themeColor
-                        else if (NavState.dark) Color(0xFFF2F5F3) else Color(0xFF44524B)
+                        else Color.White
                         Icon(
                             tabIcons[i], label,
                             tint = itemColor,
