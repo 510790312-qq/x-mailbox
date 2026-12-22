@@ -1155,3 +1155,8 @@ tbody td { color: #14201b; }
 body.dark tbody td { color: #eef3f0; }
 body.dark .account-email-link { color: #f2f5f3; }
 body.dark .account-email-link.is-bound { color: #ff7a6e; }
+
+/* Explicit list font colors (freddy: 背景字体颜色不对) */
+tbody td, .account-email-link { color: #101613; }
+body.dark tbody td, body.dark .account-email-link { color: #f4f7f5; }
+.account-email-link.is-bound { color: var(--apple); }

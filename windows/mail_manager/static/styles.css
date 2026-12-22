@@ -1155,3 +1155,23 @@ tbody td { color: #14201b; }
 body.dark tbody td { color: #eef3f0; }
 body.dark .account-email-link { color: #f2f5f3; }
 body.dark .account-email-link.is-bound { color: #ff7a6e; }
+
+/* Explicit list font colors (freddy: 背景字体颜色不对) */
+tbody td, .account-email-link { color: #101613; }
+body.dark tbody td, body.dark .account-email-link { color: #f4f7f5; }
+.account-email-link.is-bound { color: var(--apple); }
+
+/* Mail viewer adapts to phone screens */
+.mail-dialog { max-width: calc(100vw - 16px); box-sizing: border-box; }
+.mail-detail, .mail-detail-body { overflow-wrap: anywhere; word-break: break-word; }
+.mail-detail-body img, .mail-detail img { max-width: 100% !important; height: auto !important; }
+.mail-detail-body table { max-width: 100% !important; }
+.mail-detail-body pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .mail-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); padding: 12px; }
+  .mail-layout { grid-template-columns: 1fr; grid-template-rows: 38% 62%; height: calc(100% - 170px); }
+  .mail-layout aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .mail-detail { padding: 12px; }
+  .mail-detail-subject { font-size: 1.15rem; }
+}
+.account-email-link { -webkit-touch-callout: none; user-select: none; }

@@ -15,6 +15,15 @@ DEFAULT_MANIFEST_URL = (
     "https://raw.githubusercontent.com/510790312-qq/x-mailbox/main/version.json"
 )
 
+# raw.githubusercontent.com is slow or blocked on some networks (freddy hit
+# "request timed out" and missed an update), so try CDN mirrors first and
+# fall back through the list; first success wins.
+MANIFEST_URLS = (
+    "https://cdn.jsdelivr.net/gh/510790312-qq/x-mailbox@main/version.json",
+    "https://cdn.statically.io/gh/510790312-qq/x-mailbox/main/version.json",
+    DEFAULT_MANIFEST_URL,
+)
+
 blueprint = Blueprint("update_check", __name__)
 
 
@@ -37,22 +46,33 @@ def is_newer(latest: str, current: str) -> bool:
     return parse_version(latest) > parse_version(current)
 
 
-def fetch_manifest(url: str) -> dict:
-    try:
-        response = requests.get(
-            url,
-            timeout=10,
-            headers={"User-Agent": "X-Mailbox-UpdateCheck"},
-        )
-        response.raise_for_status()
-        data = response.json()
-    except Exception as error:  # network, HTTP, or bad JSON
-        raise UpdateCheckFailed(
-            "检测更新失败：无法连接 GitHub 仓库，请检查网络后重试"
-        ) from error
+def _fetch_one(url: str) -> dict:
+    response = requests.get(
+        url,
+        timeout=6,
+        headers={"User-Agent": "X-Mailbox-UpdateCheck"},
+    )
+    response.raise_for_status()
+    data = response.json()
     if not isinstance(data, dict):
-        raise UpdateCheckFailed("检测更新失败：仓库版本清单格式不正确")
+        raise ValueError("manifest is not an object")
     return data
+
+
+def fetch_manifest(url: str | None = None) -> dict:
+    # An explicit override (env var / tests) is tried alone; otherwise
+    # walk the mirror list so one blocked host cannot hide an update.
+    urls = (url,) if url and url != DEFAULT_MANIFEST_URL else MANIFEST_URLS
+    last_error = None
+    for candidate in urls:
+        try:
+            return _fetch_one(candidate)
+        except Exception as error:  # network, HTTP, or bad JSON
+            last_error = error
+            continue
+    raise UpdateCheckFailed(
+        "检测更新失败：无法连接更新服务器，请检查网络后重试"
+    ) from last_error
 
 
 def check_update(platform: str, current_version: str, manifest: dict) -> dict:

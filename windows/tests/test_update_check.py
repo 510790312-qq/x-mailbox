@@ -103,3 +103,33 @@ def test_ui_settings_round_trip(monkeypatch, tmp_path):
         "/svc/ui-settings", json={"mode": "blue"}, headers=headers
     )
     assert bad.status_code == 400
+
+
+def test_fetch_manifest_falls_back_to_next_mirror(monkeypatch):
+    from mail_manager import update_check
+
+    calls = []
+
+    def fake_fetch(url):
+        calls.append(url)
+        if len(calls) < 3:
+            raise TimeoutError("timed out")
+        return MANIFEST
+
+    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
+    assert update_check.fetch_manifest() == MANIFEST
+    assert calls == list(update_check.MANIFEST_URLS)
+
+
+def test_fetch_manifest_all_mirrors_fail(monkeypatch):
+    from mail_manager import update_check
+
+    def fake_fetch(url):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
+    try:
+        update_check.fetch_manifest()
+        raise AssertionError("should have raised")
+    except update_check.UpdateCheckFailed as error:
+        assert "检测更新失败" in str(error)

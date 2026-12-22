@@ -134,7 +134,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
         var snapshotTop by remember { mutableIntStateOf(0) }
         LaunchedEffect(webView) {
             while (true) {
-                delay(350)
+                delay(500)
                 val w = webView.width
                 val h = webView.height
                 if (w > 0 && h > 0) {
@@ -173,7 +173,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     // magnification scales the bar/indicator beyond
                     // its layout bounds and was cut off at the
                     // bottom screen edge.
-                    .padding(bottom = 28.dp)
+                    .padding(bottom = 48.dp)
                     .graphicsLayer {
                         clip = false
                         alpha = 0.45f + 0.55f *
@@ -193,7 +193,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 onReselect = { onSelect(tabNames[NavState.selected]) },
                 tabsCount = tabNames.size,
                 isBlurEnabled = NavState.liquid,
-                isGaussianBlurEnabled = true,
+                isGaussianBlurEnabled = !NavState.liquid,
             ) {
                 tabLabels.forEachIndexed { i, label ->
                     FloatingBottomBarItem(
@@ -203,13 +203,16 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                         },
                         modifier = Modifier.defaultMinSize(minWidth = 72.dp),
                     ) {
+                        val itemColor = if (i == NavState.selected)
+                            NavState.themeColor
+                        else if (NavState.dark) Color.White else Color.Black
                         Icon(
                             tabIcons[i], label,
-                            tint = MiuixTheme.colorScheme.onSurface,
+                            tint = itemColor,
                         )
                         Text(
                             label, fontSize = 11.sp, lineHeight = 14.sp,
-                            color = MiuixTheme.colorScheme.onSurface,
+                            color = itemColor,
                             maxLines = 1, softWrap = false,
                             overflow = TextOverflow.Visible,
                         )
