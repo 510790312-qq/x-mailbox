@@ -1280,9 +1280,13 @@ export function bootstrap(doc = document, api = new ApiClient()) {
 
   const syncStickyOffset = () => {
     const heading = doc.querySelector(".panel-heading");
+    const filter = doc.querySelector(".filter-row");
     if (heading) {
       doc.documentElement?.style.setProperty(
         "--panel-heading-height", `${heading.offsetHeight}px`);
+      doc.documentElement?.style.setProperty(
+        "--sticky-header-height",
+        `${heading.offsetHeight + (filter?.offsetHeight || 0)}px`);
     }
   };
   syncStickyOffset();

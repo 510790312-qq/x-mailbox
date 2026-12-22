@@ -70,14 +70,14 @@ private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVect
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
 
 private val mailIcon = icon("mail") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(3f, 6f); horizontalLineTo(21f); verticalLineTo(18f)
         horizontalLineTo(3f); close()
         moveTo(3.5f, 7f); lineTo(12f, 13f); lineTo(20.5f, 7f)
     }
 }
 private val shieldIcon = icon("shield") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(12f, 3f); lineTo(19f, 5.5f); verticalLineTo(11f)
         curveTo(19f, 16f, 16f, 19.5f, 12f, 21f)
         curveTo(8f, 19.5f, 5f, 16f, 5f, 11f)
@@ -86,7 +86,7 @@ private val shieldIcon = icon("shield") {
     }
 }
 private val keyIcon = icon("key") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(14.5f, 4.5f)
         arcTo(4.5f, 4.5f, 0f, true, false, 10f, 9f)
         arcTo(4.5f, 4.5f, 0f, true, false, 14.5f, 4.5f)
@@ -95,7 +95,7 @@ private val keyIcon = icon("key") {
     }
 }
 private val settingsIcon = icon("settings") {
-    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Unspecified), strokeLineWidth = 1.8f) {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(12f, 9f)
         arcTo(3f, 3f, 0f, true, false, 9f, 12f)
         arcTo(3f, 3f, 0f, true, false, 12f, 15f)
@@ -160,6 +160,38 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             android.os.Handler(
                                 android.os.Looper.getMainLooper()))
                         if (done.await()) {
+                            // PixelCopy captures the whole window,
+                            // including the nav bar itself; feeding
+                            // that back as the backdrop created a
+                            // solid grey blob hiding the icons.
+                            // Erase the bar zone, filling it with
+                            // the page colour sampled just above it.
+                            val density = webView.resources
+                                .displayMetrics.density
+                            val zone = (120 * density).toInt()
+                                .coerceAtMost(h)
+                            val sampleY = (h - zone - 2)
+                                .coerceAtLeast(0)
+                            var r = 0L; var g = 0L; var b = 0L
+                            var n = 0
+                            var x = 0
+                            while (x < w) {
+                                val c = bitmap.getPixel(x, sampleY)
+                                r += android.graphics.Color.red(c)
+                                g += android.graphics.Color.green(c)
+                                b += android.graphics.Color.blue(c)
+                                n++; x += 16
+                            }
+                            val fill = if (n > 0) android.graphics.Color
+                                .rgb((r / n).toInt(), (g / n).toInt(),
+                                     (b / n).toInt())
+                                else android.graphics.Color.WHITE
+                            Canvas(bitmap).drawRect(
+                                0f, (h - zone).toFloat(),
+                                w.toFloat(), h.toFloat(),
+                                android.graphics.Paint().apply {
+                                    color = fill
+                                })
                             snapshotTop = 0
                             snapshot = bitmap
                         }
@@ -192,7 +224,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     // magnification scales the bar/indicator beyond
                     // its layout bounds and was cut off at the
                     // bottom screen edge.
-                    .padding(bottom = 72.dp)
+                    .padding(bottom = 20.dp)
                     .graphicsLayer {
                         clip = false
                         alpha = 0.45f + 0.55f *

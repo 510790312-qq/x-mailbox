@@ -1224,3 +1224,13 @@ html, body { overflow-x: clip !important; }
 @media (max-width: 860px) {
   .mail-layout { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* 1.6.14: sticky search bar must not cover the account list */
+.filter-row {
+  padding-bottom: 10px;
+  box-shadow: 0 6px 12px -8px rgb(23 60 45 / 25%);
+}
+thead th {
+  top: var(--sticky-header-height, 176px) !important;
+  z-index: 5 !important;
+}

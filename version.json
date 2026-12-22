@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-22a",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-20/x-mailbox-windows-setup-v36.exe",
-    "notes": "深修：导航栏底部间距72dp防裁切、图标颜色修复、PixelCopy真实背景折射；账号清单悬浮固定；邮件界面严格自适应不超屏。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-21/x-mailbox-windows-setup-v36.exe",
+    "notes": "修复1.6.13导航栏变灰块无图标：图标描边恢复、背景快照不再把导航栏自己拍进去、底部间距恢复20dp；悬浮搜索栏不再遮挡账号列表。PC仍v36。",
     "size": 13316497,
     "sha256": "68cccf041f4536408280b9691b8b866d0ee45c1faf24b54283b6c256e9f71b95"
   },
   "android": {
-    "version": "1.6.13",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-20/x-mailbox-android-1.6.13.apk",
-    "notes": "深修：导航栏底部间距72dp防裁切、图标颜色修复、PixelCopy真实背景折射；账号清单悬浮固定；邮件界面严格自适应不超屏。",
+    "version": "1.6.14",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-21/x-mailbox-android-1.6.14.apk",
+    "notes": "修复1.6.13导航栏变灰块无图标：图标描边恢复、背景快照不再把导航栏自己拍进去、底部间距恢复20dp；悬浮搜索栏不再遮挡账号列表。PC仍v36。",
     "size": 47777225,
-    "sha256": "3fc8085fb85e5af56a869b70852f5ff4d0517b202c3a63609d6410c20c81a0a6"
+    "sha256": "d957d950ad0b5d28a59e497a9bbd0885f2a4b63e13b19bcc026b8a860647cdc8"
   }
 }
