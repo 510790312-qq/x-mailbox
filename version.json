@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-21p",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-18/x-mailbox-windows-setup-v35.exe",
-    "notes": "更新检测多镜像源（jsDelivr/statically/GitHub）不再超时；导航栏上移留足放大空间不再裁切；字体颜色明确黑/白；毛玻璃模式背景高斯模糊；边缘折射整页背景。",
-    "size": 13317320,
-    "sha256": "2dc5c30a600b54b51106df411c3f717cee8c48a933c3942c2db070122914bbef"
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-19/x-mailbox-windows-setup-v35.exe",
+    "notes": "更新检测多镜像源不再超时；长按邮箱标记/取消绑定，短按查邮件；邮件查看界面自适应手机屏幕；账号清单标题与搜索栏滚动悬浮顶部；导航栏上移不再裁切，字体颜色明确，毛玻璃高斯模糊，边缘折射。",
+    "size": 13317054,
+    "sha256": "84b80d52cd8c01a74436929795f5dc800f7f8a002f59cd89e3d53744e678a39a"
   },
   "android": {
     "version": "1.6.12",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-18/x-mailbox-android-1.6.12.apk",
-    "notes": "更新检测多镜像源（jsDelivr/statically/GitHub）不再超时；导航栏上移留足放大空间不再裁切；字体颜色明确黑/白；毛玻璃模式背景高斯模糊；边缘折射整页背景。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-19/x-mailbox-android-1.6.12.apk",
+    "notes": "更新检测多镜像源不再超时；长按邮箱标记/取消绑定，短按查邮件；邮件查看界面自适应手机屏幕；账号清单标题与搜索栏滚动悬浮顶部；导航栏上移不再裁切，字体颜色明确，毛玻璃高斯模糊，边缘折射。",
     "size": 47777225,
-    "sha256": "81e7faacb8a256e4d27d98df104d7913c20617d67b639e520079c5b499017145"
+    "sha256": "a215f3d6146057f8e821ecd01ca2bb3f6c7a9110c1e8ef554bfed07753240355"
   }
 }

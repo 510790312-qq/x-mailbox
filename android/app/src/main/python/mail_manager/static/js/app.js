@@ -1278,6 +1278,16 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     renderAccounts();
   });
 
+  const syncStickyOffset = () => {
+    const heading = doc.querySelector(".panel-heading");
+    if (heading) {
+      doc.documentElement?.style.setProperty(
+        "--panel-heading-height", `${heading.offsetHeight}px`);
+    }
+  };
+  syncStickyOffset();
+  globalThis.addEventListener?.("resize", syncStickyOffset);
+
   rows.addEventListener("change", (event) => {
     const selection = event.target.closest(".account-select");
     if (!selection) {
@@ -1292,7 +1302,40 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     renderAccounts();
   });
 
+  // Long-press an email (~0.5s) toggles bound; short press opens mail.
+  let longPressTimer = null;
+  let longPressFired = false;
+  rows.addEventListener("pointerdown", (event) => {
+    const button = event.target.closest('button[data-action="mail"]');
+    if (!button) return;
+    longPressFired = false;
+    const id = Number(button.dataset.accountId);
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(async () => {
+      longPressFired = true;
+      const account = accountById(state, id);
+      if (!account) return;
+      await run(
+        () => updateBound({ api, state, id, bound: !account.bound }),
+        account.bound ? "已取消绑定" : "已标记绑定",
+      );
+      renderAccounts();
+    }, 500);
+  });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+    rows.addEventListener(type, () => clearTimeout(longPressTimer));
+  }
+  rows.addEventListener("contextmenu", (event) => {
+    if (event.target.closest('button[data-action="mail"]')) {
+      event.preventDefault();
+    }
+  });
+
   rows.addEventListener("click", async (event) => {
+    if (longPressFired) {
+      longPressFired = false;
+      return;
+    }
     const button = event.target.closest("button[data-action]");
     if (!button) {
       return;

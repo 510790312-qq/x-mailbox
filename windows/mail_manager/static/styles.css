@@ -1175,3 +1175,19 @@ body.dark tbody td, body.dark .account-email-link { color: #f4f7f5; }
   .mail-detail-subject { font-size: 1.15rem; }
 }
 .account-email-link { -webkit-touch-callout: none; user-select: none; }
+
+/* Account list header sticks to top while scrolling */
+.panel-heading {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--paper-light);
+}
+.filter-row {
+  position: sticky;
+  top: var(--panel-heading-height, 118px);
+  z-index: 6;
+  background: #fbfcfb;
+}
+body.dark .panel-heading { background: #101312; }
+body.dark .filter-row { background: #101312; }

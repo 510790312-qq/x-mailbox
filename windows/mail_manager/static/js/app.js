@@ -1278,6 +1278,16 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     renderAccounts();
   });
 
+  const syncStickyOffset = () => {
+    const heading = doc.querySelector(".panel-heading");
+    if (heading) {
+      doc.documentElement?.style.setProperty(
+        "--panel-heading-height", `${heading.offsetHeight}px`);
+    }
+  };
+  syncStickyOffset();
+  globalThis.addEventListener?.("resize", syncStickyOffset);
+
   rows.addEventListener("change", (event) => {
     const selection = event.target.closest(".account-select");
     if (!selection) {
