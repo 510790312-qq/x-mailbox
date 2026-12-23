@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-23b",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-26/x-mailbox-windows-setup-v41.exe",
-    "notes": "海报上方空白减少；导航栏水滴点击背景完整；邮箱前选择框批量删除；验证码显示项目名称和时间；安卓操作栏只留刷新邮件，海报加使用方法。",
+    "version": "v41",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-27/x-mailbox-windows-setup-v41.exe",
+    "notes": "安卓 1.6.20：修复导航栏按压水滴被截断（去掉宿主透明度离屏层，恢复 MicMask 官方挂法，透明度改走背景快照）；PC 仍 v41。",
     "size": 13324060,
     "sha256": "2dc88d229bd962523383c86d6a3a48aeeaf984cf779c5eab34392bfba5ef5ecc"
   },
   "android": {
-    "version": "1.6.19",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-26/x-mailbox-android-1.6.19.apk",
-    "notes": "海报上方空白减少；导航栏水滴点击背景完整；邮箱前选择框批量删除；验证码显示项目名称和时间；安卓操作栏只留刷新邮件，海报加使用方法。",
+    "version": "1.6.20",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-27/x-mailbox-android-1.6.20.apk",
+    "notes": "安卓 1.6.20：修复导航栏按压水滴被截断（去掉宿主透明度离屏层，恢复 MicMask 官方挂法，透明度改走背景快照）；PC 仍 v41。",
     "size": 47793609,
-    "sha256": "f62561c0bd270c22c5e2fa180e0d4b9535f4a7080abe5511072bc41bb89a6992"
+    "sha256": "8da68af1df35cd9fbcf8255b8ab3d4f04ce5afe66b8ac8cc8b2c553c204d0107"
   }
 }

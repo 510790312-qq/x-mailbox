@@ -1,16 +1,14 @@
 package com.freddy.xmailbox
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.webkit.WebView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,7 +25,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -37,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -195,83 +194,92 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 }
             }
         }
+        // Backdrop hosted the MicMask way: rememberLayerBackdrop
+        // records a full-size layer (the alpha(0) snapshot box
+        // below, via Modifier.layerBackdrop) and drawContent()
+        // replays it, so drawBackdrop samples the page at the
+        // bar's real coordinates. The previous version drew the
+        // full-window bitmap inside rememberLayerBackdrop with no
+        // layerBackdrop node, so there were no layer coordinates
+        // and the bar sampled the wrong region (solid black).
+        // The transparency slider now drives the snapshot alpha
+        // over the dark surface instead of a graphicsLayer alpha
+        // on the bar (see below why that clipped the droplet).
         val backdrop = rememberLayerBackdrop {
-            // Backdrop must be the real page, like MicMask's own
-            // content layer. The previous opaque dark surface rect
-            // plus an 18%-alpha snapshot made the whole bar solid
-            // black and the pressed droplet's background broke up
-            // (freddy, 2026-12-23). The snapshot's bar zone is
-            // mirrored from the page above, so it contains no nav
-            // bar and cannot grey the icons out; the component's
-            // own translucent container colour darkens it enough
-            // for the white tab content.
-            if (snapshot == null) drawRect(surface)
-            snapshot?.let { bitmap ->
-                drawImage(
-                    image = bitmap.asImageBitmap(),
-                    dstOffset = IntOffset(0, snapshotTop),
-                    dstSize = IntSize(bitmap.width, bitmap.height),
-                    alpha = 1f,
-                )
-            }
+            drawRect(surface)
+            drawContent()
         }
+        val snapshotAlpha = 0.1f + 0.75f *
+            ((NavState.alphaPercent - 30) / 70f).coerceIn(0f, 1f)
         // No statusBarsPadding here: MainActivity's root View
         // already pads for the status bar, so adding it again in
         // Compose double-counted the inset and left a large blank
         // band above the hero poster (freddy, 2026-12-23).
         Box(Modifier.fillMaxSize()) {
+            // Full-size snapshot layer for the backdrop, recorded
+            // via Modifier.layerBackdrop exactly like MicMask
+            // records its page content. alpha(0) so it never
+            // covers the WebView (same trick the component uses
+            // for its tabs backdrop); placed behind the WebView
+            // so it cannot intercept touches. The snapshot's bar
+            // zone is mirrored from above, so it contains no nav
+            // bar and cannot grey the icons out.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .alpha(0f)
+                    .layerBackdrop(backdrop),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    snapshot?.let { bitmap ->
+                        drawImage(
+                            image = bitmap.asImageBitmap(),
+                            dstOffset = IntOffset(0, snapshotTop),
+                            dstSize = IntSize(
+                                size.width.toInt(),
+                                size.height.toInt(),
+                            ),
+                            alpha = snapshotAlpha,
+                        )
+                    }
+                }
+            }
             AndroidView(
                 factory = { webView },
                 modifier = Modifier.fillMaxSize(),
             )
-            // Larger drawing area for the bar: the selected capsule
-            // (56dp tall) magnifies to 78/56 = 1.39x on press, and
-            // the drag-velocity factors in the component push it to
-            // ~1.74x wide / ~1.67x tall (~125x94dp), overflowing the
-            // component's own 64dp bounds by up to ~15dp top/bottom
-            // and ~27dp at the edge tabs.
+            // Hosted exactly the way MicMask hosts it (and the
+            // way 1.6.9 did, the version freddy approved):
+            // BottomCenter + navigationBarsPadding + 12dp bottom.
             //
-            // 1.6.16/1.6.17 still clipped it: the stage was
-            // height(128.dp) THEN navigationBarsPadding(), so the
-            // nav-bar inset was subtracted from inside the 128dp.
-            // The bar needs 24+64+24 = 112dp, so any inset over
-            // 16dp coerced the component below its 64dp design
-            // height (56dp at a 24dp inset, 32dp at 48dp), squashing
-            // the bar and flattening the pressed droplet.
+            // Why the pressed droplet kept clipping on
+            // 1.6.11-1.6.19 despite ever-larger stage/padding:
+            // the host wrapped the bar in
+            // Modifier.graphicsLayer { alpha = ... } for the
+            // transparency slider. An alpha graphics layer is an
+            // offscreen buffer sized exactly to the bar, so the
+            // press magnification (droplet 1.39x, bar itself
+            // scaling up) was cut off at the bar's own bounds on
+            // all four sides -- left droplet edge and right bar
+            // end truncated in freddy's 1.6.19 screenshot -- no
+            // matter how much padding surrounded it, because the
+            // padding was outside the layer. clip=false cannot
+            // help: drawing outside an offscreen buffer has
+            // nowhere to land.
             //
-            // Fix, host layer only: navigationBarsPadding() goes
-            // OUTSIDE the stage height so the inset adds below the
-            // stage instead of eating it, the stage is a
-            // requiredHeight(192.dp) that can never be coerced
-            // shorter, and the bar carries enough padding (48 top /
-            // 32 sides / 24 bottom) that even the worst-case
-            // velocity-magnified droplet stays inside the bar's own
-            // measured bounds on all four sides. Bottom padding and
-            // bottom alignment are unchanged, so the bar sits at
-            // exactly the same height as before. MicMask glass
-            // files unchanged.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .requiredHeight(192.dp)
-                    .graphicsLayer { clip = false },
-                contentAlignment = Alignment.BottomCenter,
-            ) {
+            // Fix, host layer only: no graphicsLayer and no
+            // stage/padding around the bar at all, so the
+            // magnified droplet and scaled bar draw freely over
+            // the page like in MicMask. Transparency slider now
+            // drives the backdrop snapshot alpha (above), which
+            // visibly changes how much page shows through the
+            // glass without touching the bar's drawing bounds.
+            // MicMask glass files unchanged.
             FloatingBottomBar(
                 modifier = Modifier
-                    .padding(horizontal = 40.dp)
-                    .padding(top = 48.dp, bottom = 24.dp)
-                    .graphicsLayer {
-                        clip = false
-                        // Floor at 0.8: this alpha applies to the
-                        // whole bar including icons/labels, and a
-                        // low slider value washed them out.
-                        alpha = 0.8f + 0.2f *
-                            ((NavState.alphaPercent - 30) / 70f)
-                                .coerceIn(0f, 1f)
-                    }
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -310,7 +318,6 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                         )
                     }
                 }
-            }
             }
         }
     }
