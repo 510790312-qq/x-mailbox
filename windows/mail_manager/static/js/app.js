@@ -637,8 +637,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       pagination.items,
       selectedIds,
       refreshingIds,
-      flagFilter === "red" ? "暂无红旗邮箱"
-        : flagFilter === "green" ? "暂无绿旗邮箱"
+      flagFilter === "red" ? "暂无未完成邮箱"
+        : flagFilter === "green" ? "暂无已完成邮箱"
           : providerFilter
             ? `暂无 ${PROVIDER_FILTERS[providerFilter].label} 邮箱`
             : invalidOnly ? "暂无令牌失效的邮箱"
@@ -2141,7 +2141,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         || button.dataset.action === "flag-green"
       ) {
         const color = button.dataset.action === "flag-red" ? "red" : "green";
-        const label = color === "red" ? "红旗" : "绿旗";
+        const label = color === "red" ? "未完成" : "已完成";
         const nextFlag = accountFlag(account) === color ? "" : color;
         await run(
           () => updateFlag({ api, state, id, flag: nextFlag }),
@@ -2465,7 +2465,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       invalidOnly = false;
       page = 1;
       renderAccounts();
-      const label = color === "red" ? "红旗" : "绿旗";
+      const label = color === "red" ? "未完成" : "已完成";
       if (flagFilter) {
         const count = state.accounts.filter(
           (account) => accountFlag(account) === color,

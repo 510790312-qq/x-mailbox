@@ -82,7 +82,9 @@ test("hero shows usage help; Android actions hide toggle-bound", async () => {
 
   expect(html).toContain("短按邮箱查看邮件");
   expect(html).toContain("长按邮箱复制前缀");
-  expect(html).toContain("点红旗/绿旗标记");
+  expect(html).toContain("点旗子标记未完成/已完成");
+  expect(html).toContain("未完成");
+  expect(html).toContain("已完成");
   expect(html).not.toContain("长按邮箱标记");
   expect(html).toContain("点验证码复制");
   expect(html).toContain("勾选批量删除");
@@ -129,4 +131,33 @@ test("Android scan uses native bridge; errors are classified", async () => {
   expect(app).toContain("没有找到摄像头");
   // The old one-size-fits-all message is gone.
   expect(app).not.toContain("相机权限被拒绝或没有摄像头");
+});
+
+test("Android update dialog sits above floating nav; buttons stay visible", async () => {
+  const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
+  const tail = css.slice(css.indexOf("更新弹窗太靠下被悬浮导航栏挡住"));
+  expect(tail).toContain("--bottom-nav-clearance: calc(92px + env(safe-area-inset-bottom, 0px))");
+  // Bottom sheet ends above capsule (64dp bar + 12dp margin + inset).
+  expect(tail).toMatch(/body\.has-bottom-nav \.update-dialog \{[^}]*margin: auto auto var\(--bottom-nav-clearance\)/);
+  expect(tail).toMatch(/body\.has-bottom-nav \.update-dialog \{[^}]*max-height: calc\(100dvh - var\(--bottom-nav-clearance\) - 16px\)/);
+  // Notes scroll inside; action buttons pinned (flex none).
+  expect(tail).toMatch(/body\.has-bottom-nav \.update-sheet \{[^}]*display: flex;[^}]*flex-direction: column/);
+  expect(tail).toMatch(/body\.has-bottom-nav \.update-notes \{[^}]*overflow-y: auto;[^}]*min-height: 0/);
+  expect(tail).toMatch(/\.update-sheet > :not\(\.update-notes\) \{ flex: 0 0 auto; \}/);
+  // Other Android dialogs end above the capsule too; PC untouched
+  // (all rules scoped to has-bottom-nav).
+  expect(tail).toMatch(/body\.has-bottom-nav \.dialog-card \{[^}]*margin-bottom: var\(--bottom-nav-clearance\)/);
+  expect(tail).toMatch(/body\.has-bottom-nav \.mail-dialog \{[^}]*margin: 16px auto var\(--bottom-nav-clearance\)/);
+  expect(tail).not.toMatch(/^\.update-dialog \{/m);
+});
+
+test("row flags are bare glyphs, not buttons; marked fills the flag", async () => {
+  const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
+  const tail = css.slice(css.indexOf("行内旗子不要按钮"));
+  expect(tail).toMatch(/\.flag-button \{[^}]*border: 0;[^}]*background: transparent;/);
+  expect(tail).toMatch(/\.flag-button\.flag-red\.is-marked \{ color: #d92d20; background: transparent;/);
+  expect(tail).toMatch(/\.flag-button\.flag-green\.is-marked \{ color: #12805c; background: transparent;/);
+  expect(tail).toMatch(/\.flag-button\.flag-red:not\(\.is-marked\) \{ color: rgb\(217 45 32 \/ 40%\);/);
+  // Header filter buttons keep button styling (active fill remains).
+  expect(css).toMatch(/flag-filter-red\.is-active \{\s*color: #fff; border-color: #d92d20; background: #d92d20;/);
 });

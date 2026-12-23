@@ -140,10 +140,10 @@ test("green flag marks email green and green flag button solid", () => {
   });
   const link = rows.querySelector(".account-email-link");
   expect(link.classList.contains("is-flag-green")).toBe(true);
-  expect(link.title).toContain("绿旗");
+  expect(link.title).toContain("已完成");
   expect(rows.querySelector('[data-action="flag-green"]')
     .classList.contains("is-marked")).toBe(true);
   expect(rows.querySelector('[data-action="flag-red"]')
     .classList.contains("is-marked")).toBe(false);
-  expect(rows.textContent).toContain("绿旗");
+  expect(rows.textContent).toContain("已完成");
 });

@@ -1574,3 +1574,70 @@ body.dark .flag-button { background: #1d2320; border-color: #333b36; }
 .account-email-link.is-flag-green { color: #12805c; font-weight: 800; }
 body.dark .account-email-link.is-flag-red { color: #ff7a6e; }
 body.dark .account-email-link.is-flag-green { color: #3ecf8e; }
+
+/* 2026-12-23: 更新弹窗太靠下被悬浮导航栏挡住 (freddy 截图).
+   Native nav capsule is 64dp tall + 12dp bottom margin (+ system
+   inset), drawn over the WebView, so a bottom sheet ending 10px
+   from the viewport bottom hides its action button under the
+   capsule. On Android (has-bottom-nav) every dialog ends above
+   the capsule: clearance = capsule + margin + safe-area inset.
+   PC has no bottom nav and keeps the original layout. */
+body.has-bottom-nav {
+  --bottom-nav-clearance: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+body.has-bottom-nav .update-dialog {
+  margin: auto auto var(--bottom-nav-clearance);
+  max-height: calc(100dvh - var(--bottom-nav-clearance) - 16px);
+}
+body.has-bottom-nav .update-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--bottom-nav-clearance) - 16px);
+  box-sizing: border-box;
+}
+/* Long release notes scroll inside the sheet; the action buttons
+   （更新/稍后/忽略此版本， 取消下载 while downloading) stay pinned
+   visible above the nav instead of scrolling under it. */
+body.has-bottom-nav .update-notes {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+body.has-bottom-nav .update-sheet > :not(.update-notes) { flex: 0 0 auto; }
+/* Other Android dialogs share the pattern: import / google
+   settings cards and the mail dialog must also end above the
+   capsule instead of running underneath it. */
+body.has-bottom-nav .dialog-card {
+  margin-bottom: var(--bottom-nav-clearance);
+  max-height: calc(100dvh - var(--bottom-nav-clearance) - 16px);
+  overflow: auto;
+}
+body.has-bottom-nav .mail-dialog {
+  margin: 16px auto var(--bottom-nav-clearance);
+  height: calc(100dvh - var(--bottom-nav-clearance) - 16px);
+  max-height: calc(100dvh - var(--bottom-nav-clearance) - 16px);
+}
+
+/* 2026-12-23: 行内旗子不要按钮 (freddy): no rounded box, no
+   border/background fill -- the flag glyph itself fills.
+   Unmarked = outline flag in faded red/green; marked = solid
+   flag in full red/green. Transparent hot zone stays tappable.
+   Header 未完成/已完成 filter buttons keep their button look. */
+.flag-button {
+  width: 32px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+.flag-button.flag-red:not(.is-marked) { color: rgb(217 45 32 / 40%); background: transparent; }
+.flag-button.flag-green:not(.is-marked) { color: rgb(18 128 92 / 40%); background: transparent; }
+.flag-button.flag-red.is-marked { color: #d92d20; background: transparent; border-color: transparent; }
+.flag-button.flag-green.is-marked { color: #12805c; background: transparent; border-color: transparent; }
+body.dark .flag-button { background: transparent; border-color: transparent; }
+body.dark .flag-button.flag-red.is-marked { color: #ff7a6e; }
+body.dark .flag-button.flag-green.is-marked { color: #3ecf8e; }

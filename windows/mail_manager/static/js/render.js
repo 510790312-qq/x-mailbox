@@ -79,9 +79,9 @@ export function renderAccountRow(
       ? "account-email-link is-bound is-flag-red"
       : "account-email-link";
   emailButton.title = flag === "green"
-    ? "已绑定绿旗，点击查询最新邮件"
+    ? "已完成，点击查询最新邮件"
     : flag === "red"
-      ? "已绑定红旗，点击查询最新邮件"
+      ? "未完成，点击查询最新邮件"
       : "点击查询最新邮件";
   const copyEmailButton = actionButton("copy-email", "复制", account.id);
   copyEmailButton.className = "copy-email-button";
@@ -97,7 +97,7 @@ export function renderAccountRow(
   const boundCell = document.createElement("td");
   boundCell.append(statusBadge(
     Boolean(flag),
-    flag === "green" ? "绿旗" : "红旗",
+    flag === "green" ? "已完成" : "未完成",
     "未绑定",
   ));
 
@@ -142,7 +142,7 @@ export function renderAccountRow(
   refreshButton.disabled = refreshing;
   // Red flag over green flag, stacked right after 刷新邮件 (Android).
   const flagButtons = element("span", "flag-buttons");
-  for (const [color, label] of [["red", "红旗"], ["green", "绿旗"]]) {
+  for (const [color, label] of [["red", "未完成"], ["green", "已完成"]]) {
     const marked = flag === color;
     const flagButton = actionButton(
       `flag-${color}`,
@@ -150,7 +150,7 @@ export function renderAccountRow(
       account.id,
     );
     flagButton.className = `flag-button flag-${color}${marked ? " is-marked" : ""}`;
-    flagButton.title = marked ? `取消${label}标记` : `标记已绑定${label}`;
+    flagButton.title = marked ? `取消${label}标记` : `标记${label}`;
     flagButton.setAttribute("aria-label", flagButton.title);
     flagButton.setAttribute("aria-pressed", String(marked));
     flagButtons.append(flagButton);

@@ -174,6 +174,16 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             val activity = webView.context as? android.app.Activity
             var lastScrollY = Int.MIN_VALUE
             var lastCaptureAt = 0L
+            // Ping-pong buffers: never mutate the bitmap that is
+            // currently on screen. The old code PixelCopied into
+            // the displayed bitmap in place and then mirrored 120
+            // rows over it on the main thread every ~80ms while
+            // scrolling, so the glass showed torn half-old/half-new
+            // frames -- the flicker and ghost text freddy reported
+            // (2026-12-23: 透视不对 / 滑动一闪一闪). Capture into
+            // the spare, publish it in one state swap, and reuse
+            // the previously displayed bitmap as the next spare.
+            var spare: Bitmap? = null
             while (true) {
                 delay(50)
                 val w = webView.width
@@ -187,14 +197,15 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 lastScrollY = webView.scrollY
                 lastCaptureAt = now
                 val density = webView.resources.displayMetrics.density
-                val stripH = (180 * density).toInt().coerceAtMost(h)
-                val existing = snapshot
+                val stripH = (160 * density).toInt().coerceAtMost(h)
+                val existing = spare
                 val bitmap = if (existing != null &&
                     existing.width == w && existing.height == stripH) {
                     existing
                 } else {
                     Bitmap.createBitmap(w, stripH, Bitmap.Config.ARGB_8888)
                 }
+                spare = null
                 val location = IntArray(2)
                 webView.getLocationInWindow(location)
                 val rect = android.graphics.Rect(
@@ -211,28 +222,49 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                         android.os.Handler(
                             android.os.Looper.getMainLooper()))
                     if (done.await()) {
-                        // The strip includes the nav bar itself.
-                        // Mirror the page rows just above the bar
-                        // into the bar zone so the backdrop looks
-                        // like the page behind the glass and cannot
-                        // grey out the icons/labels.
-                        val zone = (120 * density).toInt()
+                        // The strip includes the nav bar itself;
+                        // its pixels must not feed back into the
+                        // glass. The old code MIRRORED the page
+                        // rows above the bar into the bar zone,
+                        // which put reversed, offset ghost text
+                        // inside the capsule (freddy: 透视不对 --
+                        // 错位重影, grey opaque block). Instead
+                        // edge-clamp: stretch the single page row
+                        // just above the bar footprint (64dp bar
+                        // + 12dp margin + inset slack = 96dp)
+                        // down through the zone. Columns stay
+                        // aligned with the real page, no fake text
+                        // appears, and the refraction at the bar's
+                        // top edge still samples real, correctly
+                        // positioned rows above the zone. One
+                        // stretched draw replaces 120 getPixels/
+                        // setPixels row copies on the main thread.
+                        val zone = (96 * density).toInt()
                             .coerceAtMost(stripH / 2)
-                        val row = IntArray(w)
-                        for (i in 0 until zone) {
-                            val srcY = stripH - zone - 1 - i
-                            if (srcY < 0) break
-                            bitmap.getPixels(row, 0, w, 0, srcY, w, 1)
-                            bitmap.setPixels(
-                                row, 0, w, 0, stripH - zone + i, w, 1)
+                        val srcY = stripH - zone - 1
+                        if (srcY >= 0) {
+                            val paint = android.graphics.Paint(
+                                android.graphics.Paint.FILTER_BITMAP_FLAG)
+                            android.graphics.Canvas(bitmap).drawBitmap(
+                                bitmap,
+                                android.graphics.Rect(0, srcY, w, srcY + 1),
+                                android.graphics.Rect(
+                                    0, stripH - zone, w, stripH),
+                                paint)
                         }
                         snapshotTop = h - stripH
                         snapshotHeight = stripH
+                        // Atomic publish: new frame ready first,
+                        // old displayed bitmap becomes the spare.
+                        spare = snapshot
                         snapshot = bitmap
                         snapshotTick++
+                    } else {
+                        spare = bitmap
                     }
                 } catch (e: Exception) {
-                    // Keep previous snapshot.
+                    // Keep previous snapshot; recycle the spare.
+                    if (spare == null) spare = bitmap
                 }
             }
         }
@@ -251,7 +283,13 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             drawRect(surface)
             drawContent()
         }
-        val snapshotAlpha = 0.1f + 0.75f *
+        // Higher floor than before (was 0.1 + 0.75*frac, ~0.58 at
+        // the 75% default): snapshot over the dark surface at 58%
+        // turned the white page into a grey opaque block. At
+        // ~0.72 default the page shows through the glass while
+        // the component's own dark container tint keeps the
+        // white labels readable; slider still spans 0.30..0.95.
+        val snapshotAlpha = 0.3f + 0.65f *
             ((NavState.alphaPercent - 30) / 70f).coerceIn(0f, 1f)
         // No statusBarsPadding here: MainActivity's root View
         // already pads for the status bar, so adding it again in
@@ -264,8 +302,8 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             // covers the WebView (same trick the component uses
             // for its tabs backdrop); placed behind the WebView
             // so it cannot intercept touches. The snapshot's bar
-            // zone is mirrored from above, so it contains no nav
-            // bar and cannot grey the icons out.
+            // zone is edge-clamped from the row above the bar, so
+            // it contains no nav bar and no mirrored ghost text.
             Box(
                 Modifier
                     .fillMaxSize()
