@@ -8,7 +8,7 @@ PY_VERSION="${PY_VERSION:-3.12.10}"
 BUILD_DIR="${BUILD_DIR:-$HOME/workspace/xiaopingguo-windows-build}"
 PKG_NAME="x-mailbox-windows"
 PKG_DIR="$BUILD_DIR/$PKG_NAME"
-OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v42.zip}"
+OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v43.zip}"
 
 mkdir -p "$BUILD_DIR" "$(dirname "$OUT_ZIP")"
 cd "$BUILD_DIR"
@@ -67,15 +67,23 @@ bat = (
     "pause >nul\r\n"
 )
 (pkg / "启动X邮箱.bat").write_bytes(bat.encode("utf-8"))
+# Windowless entry for the zip package: pythonw has no console.
+vbs = (
+    'Set shell = CreateObject("WScript.Shell")\r\n'
+    'shell.CurrentDirectory = CreateObject("Scripting.FileSystemObject")'
+    '.GetParentFolderName(WScript.ScriptFullName)\r\n'
+    'shell.Run "python\\pythonw.exe app\\launcher.py", 0, False\r\n'
+)
+(pkg / "启动X邮箱.vbs").write_bytes(vbs.encode("utf-8"))
 readme = """X邮箱（Windows 一体包）
 ================================
 
 使用方法
-0. 如果旧版还在运行，先关闭旧版的黑色窗口。
+0. 如果旧版还在运行，先在旧版页面右上角点「退出 X邮箱」；重复双击只会打开已有页面，不会报错。
 1. 解压整个压缩包到任意文件夹（不要在压缩包里直接运行，也不要直接打开里面的 html 文件）。
    升级时把新版解压到旧版文件夹旁边（同一个上级文件夹里）即可，
    首次启动会自动把旧版 data 里的账号数据迁移过来，不用再手动复制。
-2. 双击「启动X邮箱.bat」。
+2. 双击「启动X邮箱.vbs」（无黑色窗口，直接打开浏览器；bat 是带黑窗口的调试入口）。
 3. 浏览器会自动打开 http://127.0.0.1:5000 ，无需密码，直接查看。
 4. 登录后点「导入账号」，把表格数据整片粘贴进去即可：
    - Excel 里复制的表格（Tab 分隔）、竖线/逗号分隔都可以
@@ -96,7 +104,7 @@ readme = """X邮箱（Windows 一体包）
 7. 已绑定邮箱会标红；点击上方「已经绑定」数量只显示已绑定邮箱，
    再点一次显示全部。点击「令牌失效」里的「一键删除失效令牌」
    可删除全部令牌失效账号（删除前会确认数量）。
-8. 关闭黑色窗口即停止服务。
+8. 退出：在页面右上角点「退出 X邮箱」，服务即停止（刷新页面打不开就是已退出）。启动日志在 data/launcher.log。
 
 说明
 - 不用安装 Python、PostgreSQL 或任何其他软件，全部已打包。

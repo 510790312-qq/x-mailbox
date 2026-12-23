@@ -26,7 +26,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">安卓版 1.6.21（2026-12-23c）</p>
+      <p class="hint">安卓版 1.6.22（2026-12-23d）</p>
     </section>
   </main>
 
@@ -38,10 +38,12 @@
       </a>
       <div class="topbar-actions">
         <button id="open-twofa" class="button button-quiet" type="button">2FA</button>
+        <button id="open-sms" class="button button-quiet" type="button">接码</button>
         <button id="check-update" class="button button-quiet" type="button">检测更新</button>
         <button id="open-google-settings" class="button button-quiet" type="button">谷歌授权设置</button>
         <button id="random-unbound" class="button button-quiet" type="button">随机未绑定</button>
         <button id="logout-button" class="button button-outline" type="button">退出</button>
+        <button id="shutdown-button" class="button button-outline" type="button">退出 X邮箱</button>
       </div>
     </header>
 
@@ -233,6 +235,32 @@
         <p id="twofa-empty" class="hint">还没有 2FA 条目，先在上面导入。</p>
       </div>
     </section>
+    <section id="sms-view" class="twofa-view" hidden aria-label="接码">
+      <h1 class="settings-title">接码</h1>
+      <p class="settings-subtitle">API 短信接码，独立模块；验证码点击复制</p>
+      <div class="settings-card">
+        <h2>导入接码</h2>
+        <p class="hint">每行一个：手机号----API链接，可批量粘贴。链接含 token，加密保存在本机，不会显示出来。</p>
+        <textarea id="sms-import-text" rows="4" spellcheck="false" autocomplete="off" placeholder="手机号----API链接，一行一个，可批量粘贴"></textarea>
+        <div class="dialog-actions">
+          <button id="sms-import" class="button button-primary" type="button">导入接码</button>
+        </div>
+      </div>
+      <div class="settings-card">
+        <div class="sms-toolbar">
+          <button id="sms-refresh-all" class="button button-primary" type="button">一键刷新全部</button>
+          <button id="sms-delete-selected" class="button button-danger" type="button">批量删除</button>
+          <label class="sms-auto"><input id="sms-auto-refresh" type="checkbox" checked> 自动刷新（10秒）</label>
+        </div>
+        <label class="search-box" for="sms-search">
+          <span>搜索</span>
+          <input id="sms-search" type="search" placeholder="按手机号筛选" autocomplete="off">
+        </label>
+        <label class="sms-select-all"><input id="sms-select-all" type="checkbox"> 全选本页</label>
+        <div id="sms-list" class="twofa-list"></div>
+        <p id="sms-empty" class="hint">还没有接码条目，先在上面导入。</p>
+      </div>
+    </section>
     <nav id="bottom-nav" class="bottom-nav" aria-label="主导航" hidden>
       <span class="bottom-nav-indicator" aria-hidden="true"></span>
       <button class="bottom-nav-item is-active" type="button" data-nav="all" aria-pressed="true">
@@ -250,6 +278,10 @@
       <button class="bottom-nav-item" type="button" data-nav="2fa" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6"/></svg>
         <span>2FA</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-nav="sms" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>
+        <span>接码</span>
       </button>
       <button class="bottom-nav-item" type="button" data-nav="mine" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
@@ -302,7 +334,7 @@
 
   <dialog id="mail-dialog" class="mail-dialog">
     <div class="dialog-heading mail-dialog-heading">
-      <div><p class="eyebrow">ISOLATED READER</p><h2 id="mail-account">邮件</h2></div>
+      <div><p class="eyebrow">ISOLATED READER</p><h2 id="mail-account" title="点击复制邮箱前缀（@ 前面的内容）">邮件</h2></div>
       <button class="icon-button" type="button" data-close-dialog="#mail-dialog" aria-label="关闭">×</button>
     </div>
     <div class="mail-tools">

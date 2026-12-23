@@ -14,6 +14,8 @@ from mail_manager import mail
 from mail_manager import ui_settings
 from mail_manager import update_check
 from mail_manager import twofa
+from mail_manager import sms
+from mail_manager import local_control
 
 
 __all__ = ["Settings", "create_app"]
@@ -108,6 +110,8 @@ def create_app(
     update_check.init_app(app)
     ui_settings.init_app(app)
     twofa.init_app(app)
+    sms.init_app(app)
+    local_control.init_app(app)
 
     @app.get("/")
     def index():

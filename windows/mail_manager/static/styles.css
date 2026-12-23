@@ -539,7 +539,7 @@ table { min-width: 900px; }
   top: 4px;
   bottom: 4px;
   left: 8px;
-  width: calc((100% - 16px) / 5);
+  width: calc((100% - 16px) / 6);
   border-radius: 999px;
   background: rgb(11 107 79 / 14%);
   transform: translateX(calc(var(--nav-index) * 100%));
@@ -850,7 +850,7 @@ body.has-bottom-nav .app-shell { animation: none; }
 }
 .bottom-nav-indicator {
   top: 4px; bottom: 4px; left: 8px;
-  width: calc((100% - 16px) / 5);
+  width: calc((100% - 16px) / 6);
   background: color-mix(in srgb, var(--leaf) 12%, transparent);
   border: 0;
   box-shadow: none;
@@ -1418,3 +1418,110 @@ body.dark .twofa-code { background: rgb(255 255 255 / 12%); }
 .twofa-scan-box[hidden] { display: none; }
 .twofa-scan-box video { width: 100%; max-height: 60vh; border-radius: 14px; background: #000; object-fit: cover; }
 .twofa-scan-frame { position: absolute; left: 50%; top: 42%; width: min(62vw, 260px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid rgb(255 255 255 / 90%); border-radius: 18px; box-shadow: 0 0 0 999px rgb(0 0 0 / 35%); pointer-events: none; }
+
+/* 接码 module */
+.sms-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.sms-auto { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; }
+.sms-select-all { display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 2px; font-size: .85rem; }
+.sms-row { flex-wrap: wrap; }
+.sms-phone { border: 0; background: transparent; color: inherit; font-weight: 700; cursor: pointer; padding: 4px 2px; white-space: nowrap; }
+.sms-content { flex: 1 1 100%; font-size: .82rem; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sms-error { flex: 1 1 100%; font-size: .82rem; color: #b42318; }
+.sms-time { font-size: .78rem; opacity: .6; white-space: nowrap; }
+
+/* 1.6.22: sticky 账号清单 block must stick flush to the top.
+   Root cause of the row showing above it (freddy screenshot
+   2026-12-23): MainActivity already pads the root view for the
+   status bar, so the WebView viewport starts below it -- but
+   env(safe-area-inset-top) still reports the status-bar height
+   inside the WebView, so top: env(...) stuck the block that far
+   below the viewport top and account rows scrolled through the
+   gap above it, over the 账号清单 title. On Android the correct
+   offset is 0 (standard sticky: scrolls normally, sticks when it
+   reaches the very top). Square top corners so no row peeks
+   through the rounded corners either. */
+body.has-bottom-nav .sticky-account-header {
+  top: 0 !important;
+  border-radius: 0;
+  z-index: 8 !important;
+  background: var(--paper-light) !important;
+}
+body.dark.has-bottom-nav .sticky-account-header {
+  background: #101312 !important;
+}
+body.has-bottom-nav thead th {
+  top: var(--sticky-header-height, 176px) !important;
+}
+
+/* 2026-12-23: 三栏宽度自适应 (freddy) — 验证码栏和操作栏按内容
+   shrink-to-fit (width:1% + nowrap), 验证码/项目名称:时间/刷新邮件
+   完整单行不截断; 选择框固定宽; 邮箱栏占剩余空间 (width:100% +
+   max-width:0 让省略号生效), 邮箱太长省略, 复制按钮完整可见。
+   验证码位数变长时栏宽跟着变, 邮箱栏让位。 */
+th:nth-child(1), td:nth-child(1) {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+}
+td.account-email, th:nth-child(2) {
+  width: 100% !important;
+  max-width: 0 !important;
+}
+.account-email-wrap { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.account-email-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100% !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copy-email-button { flex: 0 0 auto; white-space: nowrap; }
+td.account-code, th:nth-child(5) {
+  width: 1% !important;
+  min-width: min-content;
+  white-space: nowrap !important;
+}
+.verification-code, .verification-code-time {
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+td.account-actions, th:nth-child(6) {
+  width: 1% !important;
+  min-width: min-content;
+  white-space: nowrap !important;
+}
+.account-actions { flex-wrap: nowrap !important; }
+.account-actions .table-action {
+  flex: 0 0 auto;
+  white-space: nowrap !important;
+}
+body.has-bottom-nav th, body.has-bottom-nav td { padding-inline: 5px; }
+body.has-bottom-nav th:nth-child(1), body.has-bottom-nav td:nth-child(1) {
+  padding-inline: 6px 0;
+}
+
+/* 2026-12-23: 邮件界面顶部邮箱字体小一点, 关闭按钮靠右 (freddy) */
+.mail-dialog-heading {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mail-dialog-heading > div { flex: 1 1 auto; min-width: 0; }
+.mail-dialog-heading h2 {
+  font-size: clamp(.95rem, 4.2vw, 1.25rem) !important;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.mail-dialog-heading .icon-button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  width: 42px;
+  height: 42px;
+}
+
+#mail-account { cursor: pointer; }
+
+body.has-bottom-nav #shutdown-button { display: none; }

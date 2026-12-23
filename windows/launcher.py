@@ -91,7 +91,52 @@ def load_or_create_secrets() -> dict:
     return values
 
 
+def setup_windowless_logging() -> None:
+    """pythonw has no console: send prints/logs to data/launcher.log."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    log = open(DATA_DIR / "launcher.log", "a", encoding="utf-8",
+               buffering=1)
+    sys.stdout = log
+    sys.stderr = log
+
+
+def show_error_box(message: str) -> None:
+    """Visible failure on Windows windowless runs; no-op elsewhere."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(
+            None, message, "X邮箱启动失败", 0x10)
+    except Exception:
+        pass
+
+
+def already_running(url: str) -> bool:
+    """True when our own server already answers on the port."""
+    import urllib.request
+
+    try:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}))
+        with opener.open(f"{url}api/check-auth", timeout=2) as response:
+            return response.status == 200
+    except Exception:
+        return False
+
+
 def main() -> None:
+    setup_windowless_logging()
+    url = f"http://{HOST}:{PORT}/"
+    if already_running(url):
+        # Double-clicking again just opens the existing page.
+        print("X邮箱已在运行，打开已有页面")
+        if os.environ.get("XIAOPINGGUO_NO_BROWSER") != "1":
+            webbrowser.open(url)
+        return
     sys.path.insert(0, str(APP_DIR))
     maybe_migrate_previous_data()
     values = load_or_create_secrets()
@@ -106,7 +151,8 @@ def main() -> None:
         "TRUST_PROXY": "false",
         "XIAOPINGGUO_DATA_DIR": str(DATA_DIR),
         "XIAOPINGGUO_PLATFORM": "windows",
-        "XIAOPINGGUO_VERSION": "2026-12-23c",
+        "XIAOPINGGUO_VERSION": "2026-12-23d",
+        "XIAOPINGGUO_ALLOW_SHUTDOWN": "1",
     })
 
     from mail_manager import create_app, db
@@ -120,7 +166,6 @@ def main() -> None:
         finally:
             connection.close()
 
-    url = f"http://{HOST}:{PORT}/"
     import logging
 
     logging.getLogger("werkzeug").setLevel(logging.INFO)
@@ -130,16 +175,20 @@ def main() -> None:
         server = make_server(HOST, PORT, app, threaded=True)
     except OSError as error:
         print(f"启动失败：{HOST}:{PORT} 无法监听（{error}）")
-        print("可能旧版还在运行：请先关闭旧的黑色窗口，再重新双击启动。")
+        show_error_box(
+            f"X邮箱启动失败：端口 {PORT} 被占用。\n"
+            "如果旧版还在运行，请先在页面右上角点「退出 X邮箱」，"
+            "再重新双击启动。\n"
+            f"日志：{DATA_DIR / 'launcher.log'}")
         raise SystemExit(1) from error
 
     print("=" * 56)
-    print("  X邮箱已启动（免密版 2026-12-23c）")
+    print("  X邮箱已启动（免密版 2026-12-23d）")
     print(f"  地址：{url}")
     print("  无需密码，打开即可直接查看（仅本机可访问）")
     print("  导入账号：点「导入账号」，直接粘贴表格数据即可")
     print("  查邮件：点账号列表里的邮箱地址；点「刷新邮件」或「一键刷新邮件」获取验证码")
-    print("  关闭此窗口即停止服务；数据保存在 data 文件夹")
+    print("  退出：在页面右上角点「退出 X邮箱」；数据保存在 data 文件夹")
     print("=" * 56, flush=True)
 
 
@@ -168,4 +217,15 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as error:  # windowless: never fail silently
+        setup_windowless_logging()
+        import traceback
+
+        traceback.print_exc()
+        show_error_box(
+            f"X邮箱启动失败：{error}\n日志：{DATA_DIR / 'launcher.log'}")
+        raise SystemExit(1) from error

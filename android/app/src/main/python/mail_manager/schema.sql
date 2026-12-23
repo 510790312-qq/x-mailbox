@@ -96,3 +96,20 @@ CREATE TABLE IF NOT EXISTS twofa_entries (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (length(trim(account)) > 0)
 );
+
+-- API短信接码 entries: independent module, separate from accounts/2FA.
+-- api_url_ciphertext holds the token-bearing link, Fernet-encrypted.
+CREATE TABLE IF NOT EXISTS sms_entries (
+    id BIGSERIAL PRIMARY KEY,
+    phone TEXT NOT NULL,
+    phone_normalized TEXT NOT NULL UNIQUE,
+    api_url_ciphertext TEXT NOT NULL,
+    last_code TEXT NOT NULL DEFAULT '',
+    last_content TEXT NOT NULL DEFAULT '',
+    last_received_at TEXT NOT NULL DEFAULT '',
+    last_error TEXT NOT NULL DEFAULT '',
+    last_checked_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (length(trim(phone)) > 0)
+);

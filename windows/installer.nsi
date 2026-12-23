@@ -24,7 +24,7 @@ BrandingText "X邮箱 ${VERSION}"
 !define MUI_ICON "installer.ico"
 !define MUI_UNICON "installer.ico"
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\启动X邮箱.bat"
+!define MUI_FINISHPAGE_RUN_FUNCTION "LaunchXMailbox"
 !define MUI_FINISHPAGE_RUN_TEXT "立即启动 X邮箱"
 !define MUI_FINISHPAGE_LINK "X邮箱 GitHub 仓库"
 !define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/510790312-qq/x-mailbox"
@@ -49,9 +49,12 @@ Section "安装 X邮箱" SecMain
   File /r "${STAGING}\*.*"
   CreateDirectory "$INSTDIR\data"
 
-  CreateShortcut "$DESKTOP\X邮箱.lnk" "$INSTDIR\启动X邮箱.bat" "" "$INSTDIR\installer.ico"
+  ; Windowless launch: pythonw.exe has no console, so no black
+  ; window (not even a flash). Exit via the page's 退出 X邮箱 button.
+  SetOutPath "$INSTDIR"
+  CreateShortcut "$DESKTOP\X邮箱.lnk" "$INSTDIR\python\pythonw.exe" '"$INSTDIR\app\launcher.py"' "$INSTDIR\installer.ico"
   CreateDirectory "$SMPROGRAMS\X邮箱"
-  CreateShortcut "$SMPROGRAMS\X邮箱\X邮箱.lnk" "$INSTDIR\启动X邮箱.bat" "" "$INSTDIR\installer.ico"
+  CreateShortcut "$SMPROGRAMS\X邮箱\X邮箱.lnk" "$INSTDIR\python\pythonw.exe" '"$INSTDIR\app\launcher.py"' "$INSTDIR\installer.ico"
   CreateShortcut "$SMPROGRAMS\X邮箱\卸载 X邮箱.lnk" "$INSTDIR\uninstall.exe"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -78,6 +81,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\python"
   Delete "$INSTDIR\启动X邮箱.bat"
+  Delete "$INSTDIR\启动X邮箱.vbs"
   Delete "$INSTDIR\使用说明.txt"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\installer.ico"
@@ -87,3 +91,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\XMailbox"
   DeleteRegKey HKCU "Software\XMailbox"
 SectionEnd
+
+Function LaunchXMailbox
+  Exec '"$INSTDIR\python\pythonw.exe" "$INSTDIR\app\launcher.py"'
+FunctionEnd

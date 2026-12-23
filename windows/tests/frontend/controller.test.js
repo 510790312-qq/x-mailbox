@@ -750,3 +750,67 @@ test("re-render during a press does not replace the pressed refresh button", asy
     expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {});
   });
 });
+
+test("long-press survives fingertip jitter and swallows only its click", async () => {
+  const api = await loadPage();
+  const mail = document.querySelector('[data-action="mail"]');
+
+  // Short press: no bound toggle.
+  mail.dispatchEvent(pointerEvent("pointerdown"));
+  document.dispatchEvent(pointerEvent("pointerup"));
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(api.patch).not.toHaveBeenCalled();
+
+  // Long press with 18px fingertip jitter: still toggles bound.
+  mail.dispatchEvent(pointerEvent("pointerdown"));
+  const move = pointerEvent("pointermove");
+  move.clientX = 28;
+  move.clientY = 16;
+  mail.dispatchEvent(move);
+  await vi.waitFor(() => {
+    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/7", { bound: true });
+  }, { timeout: 2000 });
+  // Email turns red immediately.
+  await vi.waitFor(() => {
+    expect(document.querySelector('[data-action="mail"]')
+      .classList.contains("is-bound")).toBe(true);
+  });
+  document.dispatchEvent(pointerEvent("pointerup"));
+
+  // The release click is swallowed (mail does not open)...
+  const refreshCalls = () => api.post.mock.calls
+    .filter(([path]) => path === "/svc/accounts/7/refresh-mail").length;
+  const before = refreshCalls();
+  document.querySelector('[data-action="mail"]').click();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(refreshCalls()).toBe(before);
+
+  // ...but the next genuine tap works.
+  document.querySelector('[data-action="mail"]').click();
+  await vi.waitFor(() => {
+    expect(refreshCalls()).toBeGreaterThan(before);
+  });
+});
+
+test("clicking mail-view top email copies only the prefix", async () => {
+  await loadPage();
+  document.querySelector('[data-action="mail"]').click();
+  await vi.waitFor(() => {
+    expect(document.querySelector("#mail-account").textContent)
+      .toBe("user@example.com");
+  });
+  const copied = [];
+  globalThis.AndroidClipboard = {
+    copy: (text) => { copied.push(text); return true; },
+  };
+  try {
+    document.querySelector("#mail-account").click();
+    await vi.waitFor(() => {
+      expect(copied).toEqual(["user"]);
+    });
+    expect(document.querySelector("#app-status").textContent)
+      .toContain("邮箱前缀已复制：user");
+  } finally {
+    delete globalThis.AndroidClipboard;
+  }
+});

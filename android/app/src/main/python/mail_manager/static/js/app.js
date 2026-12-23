@@ -532,6 +532,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const twofaEmpty = doc.querySelector("#twofa-empty");
   const twofaSearch = doc.querySelector("#twofa-search");
   const twofaImportText = doc.querySelector("#twofa-import-text");
+  const smsView = doc.querySelector("#sms-view");
+  const smsList = doc.querySelector("#sms-list");
+  const smsEmpty = doc.querySelector("#sms-empty");
+  const smsSearch = doc.querySelector("#sms-search");
+  const smsImportText = doc.querySelector("#sms-import-text");
   const workspace = doc.querySelector(".workspace");
   const mailDialog = doc.querySelector("#mail-dialog");
   const mailList = doc.querySelector("#mail-list");
@@ -1005,6 +1010,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     if (show) {
       if (workspace) workspace.hidden = true;
       if (settingsView) settingsView.hidden = true;
+      if (smsView) smsView.hidden = true;
+      stopSmsAutoRefresh();
       loadTwofa();
       startTwofaTimer();
       doc.defaultView?.scrollTo({ top: 0 });
@@ -1156,6 +1163,245 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     showTwofa(show);
     if (!show && workspace) workspace.hidden = false;
     event.currentTarget.textContent = show ? "返回邮箱" : "2FA";
+    const smsButton = doc.querySelector("#open-sms");
+    if (smsButton) smsButton.textContent = "接码";
+  });
+
+
+  // --- 接码 module: independent from mailbox accounts and 2FA ---
+  let smsEntries = [];
+  const smsSelected = new Set();
+  let smsAutoTimer = null;
+  let smsRefreshing = false;
+
+  function renderSms() {
+    if (!smsList) return;
+    const needle = (smsSearch?.value || "").trim().toLocaleLowerCase();
+    const visible = smsEntries.filter((entry) =>
+      !needle || entry.phone.toLocaleLowerCase().includes(needle));
+    smsList.replaceChildren();
+    if (smsEmpty) smsEmpty.hidden = visible.length > 0;
+    for (const entry of visible) {
+      const row = doc.createElement("div");
+      row.className = "twofa-row sms-row";
+      const check = doc.createElement("input");
+      check.type = "checkbox";
+      check.checked = smsSelected.has(entry.id);
+      check.setAttribute("aria-label", `选择 ${entry.phone}`);
+      check.addEventListener("change", () => {
+        if (check.checked) smsSelected.add(entry.id);
+        else smsSelected.delete(entry.id);
+      });
+      const phone = doc.createElement("button");
+      phone.type = "button";
+      phone.className = "sms-phone";
+      phone.textContent = entry.phone;
+      phone.title = "点击复制手机号";
+      phone.addEventListener("click", async () => {
+        try {
+          await copyText(entry.phone);
+          setStatus(status, `手机号已复制：${entry.phone}`, "success");
+        } catch {
+          setStatus(status, "复制失败，请手动复制手机号", "error");
+        }
+      });
+      const code = doc.createElement("button");
+      code.type = "button";
+      code.className = "twofa-code";
+      code.textContent = entry.code || "未收到";
+      code.title = "点击复制验证码";
+      code.addEventListener("click", async () => {
+        if (!entry.code) return;
+        try {
+          await copyText(entry.code);
+          setStatus(status, `接码验证码已复制：${entry.phone}`, "success");
+        } catch {
+          setStatus(status, "复制失败，请手动复制验证码", "error");
+        }
+      });
+      const time = doc.createElement("span");
+      time.className = "sms-time";
+      time.textContent = entry.receivedAt || "";
+      const refresh = doc.createElement("button");
+      refresh.type = "button";
+      refresh.className = "button button-quiet";
+      refresh.textContent = "刷新";
+      refresh.addEventListener("click", () => refreshSmsOne(entry.id));
+      const remove = doc.createElement("button");
+      remove.type = "button";
+      remove.className = "twofa-delete";
+      remove.textContent = "删除";
+      remove.addEventListener("click", async () => {
+        try {
+          await api.delete(`/svc/sms/${entry.id}`);
+          smsSelected.delete(entry.id);
+          setStatus(status, `已删除接码：${entry.phone}`, "success");
+          await loadSms();
+        } catch (error) {
+          setStatus(status, errorMessage(error), "error");
+        }
+      });
+      row.append(check, phone, code, time, refresh, remove);
+      if (entry.error) {
+        const error = doc.createElement("span");
+        error.className = "sms-error";
+        error.textContent = entry.error;
+        row.append(error);
+      } else if (entry.content) {
+        const content = doc.createElement("span");
+        content.className = "sms-content";
+        content.textContent = entry.content;
+        content.title = entry.content;
+        row.append(content);
+      }
+      smsList.append(row);
+    }
+  }
+
+  async function loadSms() {
+    try {
+      const data = await api.get("/svc/sms");
+      smsEntries = data.entries || [];
+      renderSms();
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  }
+
+  async function refreshSmsOne(id) {
+    try {
+      const entry = await api.post(`/svc/sms/${id}/refresh`, {});
+      const index = smsEntries.findIndex((item) => item.id === id);
+      if (index >= 0) smsEntries[index] = entry;
+      renderSms();
+      return entry;
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+      return null;
+    }
+  }
+
+  async function refreshSmsMany(ids, label) {
+    if (smsRefreshing || !ids.length) return;
+    smsRefreshing = true;
+    let done = 0;
+    let withCode = 0;
+    let failed = 0;
+    const queue = [...ids];
+    async function worker() {
+      while (queue.length) {
+        const id = queue.shift();
+        const entry = await refreshSmsOne(id);
+        done += 1;
+        if (entry?.code) withCode += 1;
+        if (entry?.error) failed += 1;
+        setStatus(status, `${label} ${done}/${ids.length}…`);
+      }
+    }
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+      setStatus(
+        status,
+        `${label}完成：${done} 条，${withCode} 条有验证码`
+          + (failed ? `，${failed} 条失败` : ""),
+        failed ? "error" : "success",
+      );
+    } finally {
+      smsRefreshing = false;
+    }
+  }
+
+  function startSmsAutoRefresh() {
+    stopSmsAutoRefresh();
+    smsAutoTimer = setInterval(() => {
+      if (!smsView || smsView.hidden) return;
+      if (!doc.querySelector("#sms-auto-refresh")?.checked) return;
+      const pending = smsEntries.filter((entry) => !entry.code)
+        .map((entry) => entry.id);
+      if (pending.length) refreshSmsMany(pending, "自动刷新接码");
+    }, 10000);
+  }
+
+  function stopSmsAutoRefresh() {
+    if (smsAutoTimer) clearInterval(smsAutoTimer);
+    smsAutoTimer = null;
+  }
+
+  function showSms(show) {
+    if (smsView) smsView.hidden = !show;
+    if (show) {
+      if (workspace) workspace.hidden = true;
+      if (settingsView) settingsView.hidden = true;
+      showTwofa(false);
+      loadSms();
+      startSmsAutoRefresh();
+      doc.defaultView?.scrollTo({ top: 0 });
+    } else {
+      stopSmsAutoRefresh();
+    }
+  }
+
+  smsSearch?.addEventListener("input", renderSms);
+  doc.querySelector("#sms-select-all")?.addEventListener("change", (event) => {
+    const needle = (smsSearch?.value || "").trim().toLocaleLowerCase();
+    for (const entry of smsEntries) {
+      if (needle && !entry.phone.toLocaleLowerCase().includes(needle)) {
+        continue;
+      }
+      if (event.target.checked) smsSelected.add(entry.id);
+      else smsSelected.delete(entry.id);
+    }
+    renderSms();
+  });
+  doc.querySelector("#sms-import")?.addEventListener("click", async () => {
+    const text = smsImportText?.value || "";
+    if (!text.trim()) {
+      setStatus(status, "先粘贴 手机号----API链接 再导入", "error");
+      return;
+    }
+    try {
+      const result = await api.post("/svc/sms/import", { text });
+      if (smsImportText) smsImportText.value = "";
+      const failed = result.errors?.length || 0;
+      setStatus(
+        status,
+        failed
+          ? `接码已导入 ${result.imported} 条，${failed} 行格式不对已跳过`
+          : `接码已导入 ${result.imported} 条`,
+        failed ? "error" : "success",
+      );
+      await loadSms();
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  });
+  doc.querySelector("#sms-refresh-all")?.addEventListener("click", () => {
+    refreshSmsMany(smsEntries.map((entry) => entry.id), "一键刷新接码");
+  });
+  doc.querySelector("#sms-delete-selected")
+    ?.addEventListener("click", async () => {
+      if (!smsSelected.size) {
+        setStatus(status, "先勾选要删除的接码条目", "error");
+        return;
+      }
+      try {
+        const result = await api.post("/svc/sms/delete-batch", {
+          ids: [...smsSelected],
+        });
+        smsSelected.clear();
+        setStatus(status, `已批量删除 ${result.deleted} 条接码`, "success");
+        await loadSms();
+      } catch (error) {
+        setStatus(status, errorMessage(error), "error");
+      }
+    });
+  doc.querySelector("#open-sms")?.addEventListener("click", (event) => {
+    const show = smsView?.hidden !== false;
+    showSms(show);
+    if (!show && workspace) workspace.hidden = false;
+    event.currentTarget.textContent = show ? "返回邮箱" : "接码";
+    const twofaButton = doc.querySelector("#open-twofa");
+    if (twofaButton) twofaButton.textContent = "2FA";
   });
 
   if (bottomNav && isAndroidApp()) {
@@ -1176,7 +1422,12 @@ export function bootstrap(doc = document, api = new ApiClient()) {
           showTwofa(true);
           return;
         }
+        if (name === "sms") {
+          showSms(true);
+          return;
+        }
         showTwofa(false);
+        showSms(false);
         if (settingsView) settingsView.hidden = !showSettings;
         if (workspace) workspace.hidden = showSettings;
         if (showSettings) {
@@ -1675,24 +1926,34 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         () => updateBound({ api, state, id, bound: !account.bound }),
         account.bound ? "已取消绑定" : "已标记绑定",
       );
-      renderAccounts();
+      // Show the red/un-red change immediately, even while the
+      // finger is still down (renderAccounts() would defer it
+      // until release and the toggle looks like it never fired).
+      renderAccountsNow();
     }, 500);
   });
   rows.addEventListener("pointermove", (event) => {
-    // Scrolling the list is not a long-press.
+    // Scrolling the list is not a long-press, but a fingertip is
+    // not a mouse: contact jitter of 12px+ is normal on a phone,
+    // and cancelling at 12px (1.6.18) killed the long-press
+    // before it could fire (freddy: 长按邮箱标记功能没了).
+    // Only a real scroll drag cancels it.
     if (
       longPressStart
       && Math.hypot(
         (event.clientX || 0) - longPressStart.x,
         (event.clientY || 0) - longPressStart.y,
-      ) > 12
+      ) > 28
     ) {
       clearTimeout(longPressTimer);
       longPressStart = null;
     }
   });
-  for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
-    rows.addEventListener(type, () => {
+  // pointerup/cancel on the document (finger may slide off the
+  // row); no pointerleave -- moving across child elements must
+  // not cancel a press that is still down.
+  for (const type of ["pointerup", "pointercancel"]) {
+    doc.addEventListener(type, () => {
       clearTimeout(longPressTimer);
       longPressStart = null;
     });
@@ -1782,6 +2043,33 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       }
     } catch {
       // The status region already contains the actionable API error.
+    }
+  });
+
+
+  // Clicking the email at the top of the mail view copies only the
+  // prefix before "@" (freddy, 2026-12-23).
+  doc.querySelector("#mail-account")?.addEventListener("click", async (event) => {
+    const email = event.currentTarget.textContent.trim();
+    const prefix = email.split("@")[0];
+    if (!prefix || !email.includes("@")) return;
+    try {
+      await copyText(prefix);
+      setStatus(status, `邮箱前缀已复制：${prefix}`, "success");
+    } catch {
+      setStatus(status, `复制失败，请手动复制邮箱前缀：${prefix}`, "error");
+    }
+  });
+
+
+  // PC windowless launcher: explicit exit from the page.
+  doc.querySelector("#shutdown-button")?.addEventListener("click", async () => {
+    if (!globalThis.confirm?.("退出 X邮箱？服务会停止，页面将无法刷新。")) return;
+    try {
+      await api.post("/svc/shutdown", {});
+      setStatus(status, "X邮箱已退出，可以关闭这个页面了", "success");
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
     }
   });
 

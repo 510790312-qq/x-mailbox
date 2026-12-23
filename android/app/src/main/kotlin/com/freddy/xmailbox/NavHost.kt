@@ -64,8 +64,8 @@ object NavState {
     }
 }
 
-private val tabNames = listOf("all", "bound", "invalid", "2fa", "mine")
-private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "设置")
+private val tabNames = listOf("all", "bound", "invalid", "2fa", "sms", "mine")
+private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "接码", "设置")
 
 private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
@@ -107,6 +107,14 @@ private val lockIcon = icon("lock") {
         arcTo(1.6f, 1.6f, 0f, true, false, 12f, 13.5f)
     }
 }
+private val smsIcon = icon("sms") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(4f, 5f); horizontalLineTo(20f); verticalLineTo(16f)
+        horizontalLineTo(9f); lineTo(4f, 20f); close()
+        moveTo(8f, 9f); horizontalLineTo(16f)
+        moveTo(8f, 12.5f); horizontalLineTo(13f)
+    }
+}
 private val settingsIcon = icon("settings") {
     path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(12f, 9f)
@@ -124,7 +132,7 @@ private val settingsIcon = icon("settings") {
         moveTo(7.4f, 16.6f); lineTo(5.3f, 18.7f)
     }
 }
-private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, lockIcon, settingsIcon)
+private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, lockIcon, smsIcon, settingsIcon)
 
 @Composable
 fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
@@ -146,63 +154,85 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
         // strip behind the bar, so refraction still shows content.
         var snapshot by remember { mutableStateOf<Bitmap?>(null) }
         var snapshotTop by remember { mutableIntStateOf(0) }
+        var snapshotHeight by remember { mutableIntStateOf(0) }
+        var snapshotTick by remember { mutableIntStateOf(0) }
         LaunchedEffect(webView) {
             // PixelCopy grabs the real composited pixels;
             // webView.draw() returns blank/white under hardware
             // acceleration, which killed the edge refraction.
+            //
+            // Performance (freddy 2026-12-23: text seen through the
+            // nav glass stuttered while scrolling): the old code
+            // PixelCopied the WHOLE window into a fresh full-size
+            // Bitmap every 500ms, so the refracted text updated at
+            // 2fps in jumps and each capture moved ~8MB. Now only
+            // the 180dp strip behind/above the bar is captured
+            // (~5x fewer pixels), the Bitmap is reused, captures
+            // run every ~80ms while the page is actually scrolling
+            // (scrollY changed) so the glass text follows smoothly,
+            // and idle pages are captured at most every 1.5s.
             val activity = webView.context as? android.app.Activity
+            var lastScrollY = Int.MIN_VALUE
+            var lastCaptureAt = 0L
             while (true) {
-                delay(500)
+                delay(50)
                 val w = webView.width
                 val h = webView.height
-                if (activity != null && w > 0 && h > 0) {
-                    val bitmap = Bitmap.createBitmap(
-                        w, h, Bitmap.Config.ARGB_8888)
-                    val location = IntArray(2)
-                    webView.getLocationInWindow(location)
-                    val rect = android.graphics.Rect(
-                        location[0], location[1],
-                        location[0] + w, location[1] + h)
-                    val done = kotlinx.coroutines.CompletableDeferred<Boolean>()
-                    try {
-                        android.view.PixelCopy.request(
-                            activity.window, rect, bitmap,
-                            { result ->
-                                done.complete(
-                                    result == android.view.PixelCopy.SUCCESS)
-                            },
-                            android.os.Handler(
-                                android.os.Looper.getMainLooper()))
-                        if (done.await()) {
-                            // PixelCopy captures the whole window,
-                            // including the nav bar itself. The
-                            // backdrop is drawn over the bar content,
-                            // so an opaque snapshot (1.6.13/1.6.14
-                            // filled the bar zone with a solid
-                            // sampled grey) buried the icons/labels
-                            // under a grey capsule. Mirror the page
-                            // rows just above the bar into the bar
-                            // zone instead, so the backdrop looks
-                            // like the page behind the glass, and
-                            // draw it semi-transparent below.
-                            val density = webView.resources
-                                .displayMetrics.density
-                            val zone = (120 * density).toInt()
-                                .coerceAtMost(h / 2)
-                            val row = IntArray(w)
-                            for (i in 0 until zone) {
-                                val srcY = h - zone - 1 - i
-                                if (srcY < 0) break
-                                bitmap.getPixels(row, 0, w, 0, srcY, w, 1)
-                                bitmap.setPixels(
-                                    row, 0, w, 0, h - zone + i, w, 1)
-                            }
-                            snapshotTop = 0
-                            snapshot = bitmap
+                if (activity == null || w <= 0 || h <= 0) continue
+                val now = System.currentTimeMillis()
+                val scrolling = webView.scrollY != lastScrollY
+                if (!scrolling && snapshot != null &&
+                    now - lastCaptureAt < 1500) continue
+                if (now - lastCaptureAt < 80) continue
+                lastScrollY = webView.scrollY
+                lastCaptureAt = now
+                val density = webView.resources.displayMetrics.density
+                val stripH = (180 * density).toInt().coerceAtMost(h)
+                val existing = snapshot
+                val bitmap = if (existing != null &&
+                    existing.width == w && existing.height == stripH) {
+                    existing
+                } else {
+                    Bitmap.createBitmap(w, stripH, Bitmap.Config.ARGB_8888)
+                }
+                val location = IntArray(2)
+                webView.getLocationInWindow(location)
+                val rect = android.graphics.Rect(
+                    location[0], location[1] + h - stripH,
+                    location[0] + w, location[1] + h)
+                val done = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                try {
+                    android.view.PixelCopy.request(
+                        activity.window, rect, bitmap,
+                        { result ->
+                            done.complete(
+                                result == android.view.PixelCopy.SUCCESS)
+                        },
+                        android.os.Handler(
+                            android.os.Looper.getMainLooper()))
+                    if (done.await()) {
+                        // The strip includes the nav bar itself.
+                        // Mirror the page rows just above the bar
+                        // into the bar zone so the backdrop looks
+                        // like the page behind the glass and cannot
+                        // grey out the icons/labels.
+                        val zone = (120 * density).toInt()
+                            .coerceAtMost(stripH / 2)
+                        val row = IntArray(w)
+                        for (i in 0 until zone) {
+                            val srcY = stripH - zone - 1 - i
+                            if (srcY < 0) break
+                            bitmap.getPixels(row, 0, w, 0, srcY, w, 1)
+                            bitmap.setPixels(
+                                row, 0, w, 0, stripH - zone + i, w, 1)
                         }
-                    } catch (e: Exception) {
-                        // Keep previous snapshot.
+                        snapshotTop = h - stripH
+                        snapshotHeight = stripH
+                        snapshot = bitmap
+                        snapshotTick++
                     }
+                } catch (e: Exception) {
+                    // Keep previous snapshot.
                 }
             }
         }
@@ -243,13 +273,14 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     .layerBackdrop(backdrop),
             ) {
                 Canvas(Modifier.fillMaxSize()) {
+                    @Suppress("UNUSED_EXPRESSION") snapshotTick
                     snapshot?.let { bitmap ->
                         drawImage(
                             image = bitmap.asImageBitmap(),
                             dstOffset = IntOffset(0, snapshotTop),
                             dstSize = IntSize(
                                 size.width.toInt(),
-                                size.height.toInt(),
+                                snapshotHeight,
                             ),
                             alpha = snapshotAlpha,
                         )
@@ -313,7 +344,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             NavState.selected = i
                             onSelect(tabNames[i])
                         },
-                        modifier = Modifier.defaultMinSize(minWidth = 62.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 54.dp),
                     ) {
                         val itemColor = if (i == NavState.selected)
                             NavState.themeColor

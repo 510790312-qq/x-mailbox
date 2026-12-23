@@ -22,7 +22,7 @@ test("bottom nav has 2FA between 令牌失效 and 设置, view is separate", asy
     path.resolve("mail_manager/static/index.html"), "utf8");
   const navOrder = [...html.matchAll(/data-nav="([^"]+)"/g)]
     .map((match) => match[1]);
-  expect(navOrder).toEqual(["all", "bound", "invalid", "2fa", "mine"]);
+  expect(navOrder).toEqual(["all", "bound", "invalid", "2fa", "sms", "mine"]);
   expect(html).toContain('id="twofa-view"');
   expect(html).toContain('id="twofa-import-text"');
   expect(html).toContain('id="open-twofa"');
@@ -45,4 +45,50 @@ test("scan UI exists and QR decoder is bundled locally", async () => {
   expect(html).toContain('id="twofa-video"');
   expect(html).toContain('src="/static/js/vendor/jsqr.js"');
   expect(html).not.toMatch(/https?:\/\/[^"]*jsqr/i);
+});
+
+test("bottom nav order includes 接码 after 2FA, sms view separate", async () => {
+  const html = await fs.readFile(
+    path.resolve("mail_manager/static/index.html"), "utf8");
+  const navOrder = [...html.matchAll(/data-nav="([^"]+)"/g)]
+    .map((match) => match[1]);
+  expect(navOrder).toEqual(
+    ["all", "bound", "invalid", "2fa", "sms", "mine"]);
+  expect(html).toContain('id="sms-view"');
+  expect(html).toContain('id="sms-import-text"');
+  expect(html).toContain('id="sms-refresh-all"');
+  expect(html).toContain('id="open-sms"');
+});
+
+test("sticky account header sticks flush to top on Android", async () => {
+  const css = await fs.readFile(
+    path.resolve("mail_manager/static/styles.css"), "utf8");
+  // Native root already pads for the status bar; adding
+  // env(safe-area-inset-top) again left a gap rows scrolled through.
+  expect(css).toMatch(
+    /body\.has-bottom-nav \.sticky-account-header \{\s*top: 0 !important;/);
+  expect(css).toMatch(
+    /body\.has-bottom-nav thead th \{\s*top: var\(--sticky-header-height/);
+  expect(css).toMatch(
+    /body\.has-bottom-nav \.sticky-account-header \{[^}]*z-index: 8 !important;/);
+  expect(css).toMatch(
+    /body\.has-bottom-nav \.sticky-account-header \{[^}]*background: var\(--paper-light\) !important;/);
+});
+
+test("account columns: code/actions fit content, email shrinks", async () => {
+  const css = await fs.readFile(
+    path.resolve("mail_manager/static/styles.css"), "utf8");
+  expect(css).toMatch(/td\.account-code, th:nth-child\(5\) \{[^}]*width: 1% !important;[^}]*min-width: min-content;[^}]*white-space: nowrap !important;/);
+  expect(css).toMatch(/td\.account-actions, th:nth-child\(6\) \{[^}]*width: 1% !important;[^}]*white-space: nowrap !important;/);
+  expect(css).toMatch(/td\.account-email, th:nth-child\(2\) \{[^}]*width: 100% !important;[^}]*max-width: 0 !important;/);
+  expect(css).toMatch(/\.account-email-link \{[^}]*text-overflow: ellipsis;/);
+  expect(css).toMatch(/th:nth-child\(1\), td:nth-child\(1\) \{[^}]*width: 34px;/);
+});
+
+test("mail dialog title smaller, close button right-aligned", async () => {
+  const css = await fs.readFile(
+    path.resolve("mail_manager/static/styles.css"), "utf8");
+  expect(css).toMatch(/\.mail-dialog-heading h2 \{[^}]*font-size: clamp\(\.95rem, 4\.2vw, 1\.25rem\) !important;/);
+  expect(css).toMatch(/\.mail-dialog-heading \.icon-button \{[^}]*margin-left: auto;/);
+  expect(css).toMatch(/\.mail-dialog-heading \{[^}]*flex-wrap: nowrap;/);
 });
