@@ -4,7 +4,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2026-12-21d"
+  !define VERSION "2026-12-23e"
 !endif
 !ifndef OUTFILE
   !define OUTFILE "x-mailbox-windows-setup.exe"
@@ -43,7 +43,31 @@ VIAddVersionKey "FileDescription" "X邮箱安装程序"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "GPL-3.0"
 
+; 覆盖/删除程序文件前，先关闭正在运行的旧版 X邮箱：运行中的
+; pythonw.exe 会锁住 python\*.pyd，不关掉就会弹出 NSIS 原始的
+; 「无法打开要写入的文件」对话框（无黑窗口后每次升级都会遇到）。
+; close-running.ps1 只结束安装目录下的进程（先调退出接口优雅退出，
+; 不行再强制结束），绝不误杀其他 python 进程；关不掉时给中文提示并中止。
+!macro CloseRunningXMailbox UN
+Function ${UN}CloseRunningXMailbox
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "/oname=close-running.ps1" "close-running.ps1"
+  DetailPrint "正在关闭正在运行的 X邮箱（如有）…"
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\close-running.ps1" -InstDir "$INSTDIR"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" done
+  MessageBox MB_OK|MB_ICONSTOP "检测到 X邮箱 还在运行，程序没能自动关闭它。$\n$\n请先在 X邮箱 页面右上角点「退出 X邮箱」（或在任务管理器里结束 XMailbox 文件夹下的 pythonw.exe），然后重新运行本程序。$\n$\n账号数据不会受影响。"
+  Abort
+  done:
+FunctionEnd
+!macroend
+!insertmacro CloseRunningXMailbox ""
+!insertmacro CloseRunningXMailbox "un."
+
 Section "安装 X邮箱" SecMain
+  Call CloseRunningXMailbox
   SetOutPath "$INSTDIR"
   ; 覆盖程序文件；data 文件夹不在安装包内，升级时原有账号数据保留。
   File /r "${STAGING}\*.*"
@@ -76,6 +100,7 @@ Section "安装 X邮箱" SecMain
 SectionEnd
 
 Section "Uninstall"
+  Call un.CloseRunningXMailbox
   Delete "$DESKTOP\X邮箱.lnk"
   RMDir /r "$SMPROGRAMS\X邮箱"
   RMDir /r "$INSTDIR\app"

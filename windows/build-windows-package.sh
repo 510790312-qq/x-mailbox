@@ -8,7 +8,7 @@ PY_VERSION="${PY_VERSION:-3.12.10}"
 BUILD_DIR="${BUILD_DIR:-$HOME/workspace/xiaopingguo-windows-build}"
 PKG_NAME="x-mailbox-windows"
 PKG_DIR="$BUILD_DIR/$PKG_NAME"
-OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v43.zip}"
+OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v44.zip}"
 
 mkdir -p "$BUILD_DIR" "$(dirname "$OUT_ZIP")"
 cd "$BUILD_DIR"
@@ -79,7 +79,7 @@ readme = """X邮箱（Windows 一体包）
 ================================
 
 使用方法
-0. 如果旧版还在运行，先在旧版页面右上角点「退出 X邮箱」；重复双击只会打开已有页面，不会报错。
+0. 用安装包升级时会自动关闭正在运行的旧版，不用手动退出；解压版升级前先在旧版页面右上角点「退出 X邮箱」。重复双击只会打开已有页面，不会报错。
 1. 解压整个压缩包到任意文件夹（不要在压缩包里直接运行，也不要直接打开里面的 html 文件）。
    升级时把新版解压到旧版文件夹旁边（同一个上级文件夹里）即可，
    首次启动会自动把旧版 data 里的账号数据迁移过来，不用再手动复制。
