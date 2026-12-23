@@ -69,13 +69,20 @@ export function renderAccountRow(
 
   const emailCell = document.createElement("td");
   emailCell.className = "account-email";
+  const flag = account.flag === "red" || account.flag === "green"
+    ? account.flag
+    : (account.bound ? "red" : "");
   const emailButton = actionButton("mail", account.email || "", account.id);
-  emailButton.className = account.bound
-    ? "account-email-link is-bound"
-    : "account-email-link";
-  emailButton.title = account.bound
-    ? "已绑定，点击查询最新邮件"
-    : "点击查询最新邮件";
+  emailButton.className = flag === "green"
+    ? "account-email-link is-bound is-flag-green"
+    : flag === "red"
+      ? "account-email-link is-bound is-flag-red"
+      : "account-email-link";
+  emailButton.title = flag === "green"
+    ? "已绑定绿旗，点击查询最新邮件"
+    : flag === "red"
+      ? "已绑定红旗，点击查询最新邮件"
+      : "点击查询最新邮件";
   const copyEmailButton = actionButton("copy-email", "复制", account.id);
   copyEmailButton.className = "copy-email-button";
   copyEmailButton.title = `复制邮箱 ${String(account.email || "")}`;
@@ -88,7 +95,11 @@ export function renderAccountRow(
   emailCell.append(emailWrap);
 
   const boundCell = document.createElement("td");
-  boundCell.append(statusBadge(Boolean(account.bound), "已绑定", "未绑定"));
+  boundCell.append(statusBadge(
+    Boolean(flag),
+    flag === "green" ? "绿旗" : "红旗",
+    "未绑定",
+  ));
 
   const tokenCell = document.createElement("td");
   tokenCell.append(statusBadge(account.tokenValid !== false, "可用", "已失效"));
@@ -129,8 +140,24 @@ export function renderAccountRow(
     account.id,
   );
   refreshButton.disabled = refreshing;
+  // Red flag over green flag, stacked right after 刷新邮件 (Android).
+  const flagButtons = element("span", "flag-buttons");
+  for (const [color, label] of [["red", "红旗"], ["green", "绿旗"]]) {
+    const marked = flag === color;
+    const flagButton = actionButton(
+      `flag-${color}`,
+      marked ? "⚑" : "⚐",
+      account.id,
+    );
+    flagButton.className = `flag-button flag-${color}${marked ? " is-marked" : ""}`;
+    flagButton.title = marked ? `取消${label}标记` : `标记已绑定${label}`;
+    flagButton.setAttribute("aria-label", flagButton.title);
+    flagButton.setAttribute("aria-pressed", String(marked));
+    flagButtons.append(flagButton);
+  }
   actionsCell.append(
     refreshButton,
+    flagButtons,
     actionButton("google-auth", "授权", account.id),
     actionButton("toggle-bound", account.bound ? "取消绑定" : "标记绑定", account.id),
     actionButton("delete", "删除", account.id),

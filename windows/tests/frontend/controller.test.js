@@ -66,6 +66,11 @@ class FakeApi extends EventTarget {
       const account = this.accounts.find((item) => item.id === id);
       if (account && typeof body?.bound === "boolean") {
         account.bound = body.bound;
+        account.flag = body.bound ? "red" : "";
+      }
+      if (account && typeof body?.flag === "string") {
+        account.flag = body.flag;
+        account.bound = Boolean(body.flag);
       }
       return { ...account };
     });
@@ -711,23 +716,33 @@ function pointerEvent(type) {
 }
 
 
-test("refresh tap after a long-press bound toggle is not swallowed", async () => {
+test("refresh tap after a long-press copy is not swallowed", async () => {
   const api = await loadPage();
+  const copied = [];
+  globalThis.AndroidClipboard = {
+    copy: (text) => { copied.push(text); return true; },
+  };
+  try {
+    // Long-press the email: copies the prefix, marks nothing.
+    document.querySelector('[data-action="mail"]')
+      .dispatchEvent(pointerEvent("pointerdown"));
+    await vi.waitFor(() => {
+      expect(copied).toEqual(["user"]);
+    }, { timeout: 2000 });
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(document.querySelector("#app-status").textContent)
+      .toContain("邮箱前缀已复制：user");
+    // Finger lifts off the row, so no click reaches the rows and the
+    // long-press suppression must not eat the next tap instead.
+    document.dispatchEvent(pointerEvent("pointerup"));
 
-  // Long-press the email: bound toggles after ~500ms.
-  document.querySelector('[data-action="mail"]')
-    .dispatchEvent(pointerEvent("pointerdown"));
-  await vi.waitFor(() => {
-    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/7", { bound: true });
-  }, { timeout: 2000 });
-  // Finger lifts off the row, so no click reaches the rows and the
-  // long-press suppression must not eat the next tap instead.
-  document.dispatchEvent(pointerEvent("pointerup"));
-
-  document.querySelector('[data-action="refresh-mail"]').click();
-  await vi.waitFor(() => {
-    expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {});
-  });
+    document.querySelector('[data-action="refresh-mail"]').click();
+    await vi.waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {});
+    });
+  } finally {
+    delete globalThis.AndroidClipboard;
+  }
 });
 
 
@@ -736,9 +751,6 @@ test("re-render during a press does not replace the pressed refresh button", asy
   const refresh = document.querySelector('[data-action="refresh-mail"]');
 
   refresh.dispatchEvent(pointerEvent("pointerdown"));
-  // A render triggered mid-press (as happens constantly during
-  // 一键刷新邮件) must be deferred, not swap the button under the
-  // finger and lose its click.
   const checkbox = document.querySelector(".account-select");
   checkbox.checked = true;
   checkbox.dispatchEvent(new Event("change", { bubbles: true }));
@@ -751,44 +763,101 @@ test("re-render during a press does not replace the pressed refresh button", asy
   });
 });
 
-test("long-press survives fingertip jitter and swallows only its click", async () => {
+test("long-press copies prefix with jitter, short press does not, release click swallowed", async () => {
   const api = await loadPage();
   const mail = document.querySelector('[data-action="mail"]');
+  const copied = [];
+  globalThis.AndroidClipboard = {
+    copy: (text) => { copied.push(text); return true; },
+  };
+  try {
+    // Short press: no copy, no mark.
+    mail.dispatchEvent(pointerEvent("pointerdown"));
+    document.dispatchEvent(pointerEvent("pointerup"));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(copied).toEqual([]);
+    expect(api.patch).not.toHaveBeenCalled();
 
-  // Short press: no bound toggle.
-  mail.dispatchEvent(pointerEvent("pointerdown"));
-  document.dispatchEvent(pointerEvent("pointerup"));
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  expect(api.patch).not.toHaveBeenCalled();
-
-  // Long press with 18px fingertip jitter: still toggles bound.
-  mail.dispatchEvent(pointerEvent("pointerdown"));
-  const move = pointerEvent("pointermove");
-  move.clientX = 28;
-  move.clientY = 16;
-  mail.dispatchEvent(move);
-  await vi.waitFor(() => {
-    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/7", { bound: true });
-  }, { timeout: 2000 });
-  // Email turns red immediately.
-  await vi.waitFor(() => {
+    // Long press with 18px fingertip jitter: copies prefix only.
+    mail.dispatchEvent(pointerEvent("pointerdown"));
+    const move = pointerEvent("pointermove");
+    move.clientX = 28;
+    move.clientY = 16;
+    mail.dispatchEvent(move);
+    await vi.waitFor(() => {
+      expect(copied).toEqual(["user"]);
+    }, { timeout: 2000 });
+    expect(api.patch).not.toHaveBeenCalled();
     expect(document.querySelector('[data-action="mail"]')
-      .classList.contains("is-bound")).toBe(true);
-  });
-  document.dispatchEvent(pointerEvent("pointerup"));
+      .classList.contains("is-bound")).toBe(false);
+    document.dispatchEvent(pointerEvent("pointerup"));
 
-  // The release click is swallowed (mail does not open)...
-  const refreshCalls = () => api.post.mock.calls
-    .filter(([path]) => path === "/svc/accounts/7/refresh-mail").length;
-  const before = refreshCalls();
-  document.querySelector('[data-action="mail"]').click();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  expect(refreshCalls()).toBe(before);
+    // The release click is swallowed (mail does not open)...
+    const refreshCalls = () => api.post.mock.calls
+      .filter(([path]) => path === "/svc/accounts/7/refresh-mail").length;
+    const before = refreshCalls();
+    document.querySelector('[data-action="mail"]').click();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(refreshCalls()).toBe(before);
 
-  // ...but the next genuine tap works.
-  document.querySelector('[data-action="mail"]').click();
+    // ...but the next genuine tap works.
+    document.querySelector('[data-action="mail"]').click();
+    await vi.waitFor(() => {
+      expect(refreshCalls()).toBeGreaterThan(before);
+    });
+  } finally {
+    delete globalThis.AndroidClipboard;
+  }
+});
+
+test("flag buttons mark red/green, toggle off, header filters by flag", async () => {
+  const api = new FakeApi();
+  api.accounts = [
+    { id: 7, email: "red@example.com", bound: true, flag: "red",
+      tokenValid: true, verificationCode: "111111" },
+    { id: 8, email: "green@example.com", bound: true, flag: "green",
+      tokenValid: true, verificationCode: "222222" },
+    { id: 9, email: "plain@example.com", bound: false, flag: "",
+      tokenValid: true, verificationCode: "333333" },
+  ];
+  await loadPage(api);
+  const emails = () => [...document.querySelectorAll(".account-email-link")]
+    .map((node) => node.textContent);
+  expect(emails()).toHaveLength(3);
+  // 已绑定 count = red + green.
+  expect(document.querySelector("#bound-stat").textContent).toBe("2");
+
+  // Header 红旗: only red; click again: all.
+  document.querySelector("#flag-filter-red").click();
+  expect(emails()).toEqual(["red@example.com"]);
+  expect(document.querySelector("#flag-filter-red")
+    .classList.contains("is-active")).toBe(true);
+  document.querySelector("#flag-filter-red").click();
+  expect(emails()).toHaveLength(3);
+
+  // Header 绿旗: only green.
+  document.querySelector("#flag-filter-green").click();
+  expect(emails()).toEqual(["green@example.com"]);
+  document.querySelector("#flag-filter-green").click();
+  expect(emails()).toHaveLength(3);
+
+  // Row green flag on plain account marks green; same flag toggles off.
+  const plainRow = [...document.querySelectorAll("#account-rows tr")]
+    .find((row) => row.textContent.includes("plain@example.com"));
+  plainRow.querySelector('[data-action="flag-green"]').click();
   await vi.waitFor(() => {
-    expect(refreshCalls()).toBeGreaterThan(before);
+    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/9", { flag: "green" });
+  });
+  await vi.waitFor(() => {
+    expect(document.querySelector("#bound-stat").textContent).toBe("3");
+  });
+  const markedRow = [...document.querySelectorAll("#account-rows tr")]
+    .find((row) => row.textContent.includes("plain@example.com"));
+  expect(markedRow.querySelector(".account-email-link")
+    .classList.contains("is-flag-green")).toBe(true);
+  markedRow.querySelector('[data-action="flag-green"]').click();
+  await vi.waitFor(() => {
+    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/9", { flag: "" });
   });
 });
 

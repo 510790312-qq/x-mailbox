@@ -65,6 +65,11 @@ function validateImportRecord(record, lineNumber) {
   if (typeof record.recoveryEmail === "string" && record.recoveryEmail.trim()) {
     normalized.recoveryEmail = record.recoveryEmail;
   }
+  if (record.flag === "red" || record.flag === "green" || record.flag === "") {
+    normalized.flag = record.flag;
+  } else if (typeof record.bound === "boolean") {
+    normalized.flag = record.bound ? "red" : "";
+  }
   return normalized;
 }
 
@@ -338,15 +343,22 @@ export async function loadAccounts({ api, state }) {
 }
 
 
+export function accountFlag(account) {
+  if (account.flag === "red" || account.flag === "green") return account.flag;
+  return account.bound ? "red" : "";
+}
+
 export function filterAccounts(accounts, {
   boundOnly = false,
   invalidOnly = false,
   providerFilter = "",
+  flagFilter = "",
   query = "",
 } = {}) {
   const needle = query.trim().toLocaleLowerCase();
   return accounts.filter((account) => (
-    (!boundOnly || account.bound)
+    (!flagFilter || accountFlag(account) === flagFilter)
+    && (!boundOnly || account.bound || accountFlag(account))
     && (!invalidOnly || !account.tokenValid)
     && matchesProviderFilter(account, providerFilter)
     && (!needle || account.email.toLocaleLowerCase().includes(needle))
@@ -420,6 +432,12 @@ export async function updateBound({ api, state, id, bound }) {
 }
 
 
+export async function updateFlag({ api, state, id, flag }) {
+  const result = await api.patch(`/svc/accounts/${id}`, { flag });
+  await loadAccounts({ api, state });
+  return result;
+}
+
 export async function checkBound({ api, state, ids }) {
   validateIdBatch(ids, 20, "绑定检测");
   const result = await api.post("/svc/accounts/check-bound", { ids });
@@ -487,6 +505,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   let rowsPointerWatchdog = null;
   let boundOnly = false;
   let invalidOnly = false;
+  let flagFilter = "";
   let providerFilter = "";
   let deletingInvalid = false;
   let authEpoch = 0;
@@ -568,6 +587,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     refreshAllRunning = false;
     boundOnly = false;
     invalidOnly = false;
+    flagFilter = "";
     providerFilter = "";
     deletingInvalid = false;
     state.setAccounts([]);
@@ -592,6 +612,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       boundOnly,
       invalidOnly,
       providerFilter,
+      flagFilter,
       query: search.value,
     });
   }
@@ -616,10 +637,12 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       pagination.items,
       selectedIds,
       refreshingIds,
-      providerFilter
-        ? `暂无 ${PROVIDER_FILTERS[providerFilter].label} 邮箱`
-        : invalidOnly ? "暂无令牌失效的邮箱"
-          : boundOnly ? "暂无已经绑定的邮箱" : "没有匹配的账号",
+      flagFilter === "red" ? "暂无红旗邮箱"
+        : flagFilter === "green" ? "暂无绿旗邮箱"
+          : providerFilter
+            ? `暂无 ${PROVIDER_FILTERS[providerFilter].label} 邮箱`
+            : invalidOnly ? "暂无令牌失效的邮箱"
+              : boundOnly ? "暂无已经绑定的邮箱" : "没有匹配的账号",
     );
     if (emailPageCount) {
       emailPageCount.textContent = `（本页 ${pagination.items.length} 个）`;
@@ -630,7 +653,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     pageLabel.textContent = `${pagination.page} / ${pagination.totalPages}`;
     previousPage.disabled = pagination.page <= 1;
     nextPage.disabled = pagination.page >= pagination.totalPages;
-    const boundCount = accounts.filter((account) => account.bound).length;
+    const boundCount = accounts.filter((account) => accountFlag(account)).length;
     const invalidCount = accounts.filter((account) => !account.tokenValid).length;
     totalStat.textContent = String(accounts.length);
     for (const button of providerFilterButtons) {
@@ -643,12 +666,24 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         countNode.textContent = String(count);
       }
       const isActive = key === ""
-        ? providerFilter === "" && !boundOnly && !invalidOnly
+        ? providerFilter === "" && !boundOnly && !invalidOnly && !flagFilter
         : providerFilter === key;
       button.classList.toggle("is-active", isActive);
       button.setAttribute("aria-pressed", String(isActive));
     }
     boundStat.textContent = String(boundCount);
+    for (const color of ["red", "green"]) {
+      const button = doc.querySelector(`#flag-filter-${color}`);
+      if (button) {
+        const count = accounts.filter(
+          (account) => accountFlag(account) === color,
+        ).length;
+        const countNode = button.querySelector(".flag-filter-count");
+        if (countNode) countNode.textContent = String(count);
+        button.classList.toggle("is-active", flagFilter === color);
+        button.setAttribute("aria-pressed", String(flagFilter === color));
+      }
+    }
     invalidStat.textContent = String(invalidCount);
     if (boundStatCard) {
       boundStatCard.classList.toggle("is-active", boundOnly);
@@ -1075,12 +1110,60 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     if (box) box.hidden = true;
   }
 
+  // Android native scanner callbacks (Camera2 + ZXing in the shell;
+  // WebView getUserMedia proved unreliable on freddy's phone).
+  globalThis.__xmailScanResult = async (text) => {
+    if (!isOtpauthText(text)) {
+      setStatus(status, "扫到的不是 2FA 二维码，请重新扫描 otpauth 二维码", "error");
+      return;
+    }
+    try {
+      await importScannedTwofa(String(text).trim());
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  };
+  globalThis.__xmailScanError = (code) => {
+    if (code === "denied") {
+      setStatus(
+        status,
+        "相机权限被拒绝：请允许相机权限后，再点「扫描添加」",
+        "error",
+      );
+    } else if (code === "denied-permanent") {
+      setStatus(
+        status,
+        "相机权限已被系统关闭：请到系统设置里给 X邮箱开启相机权限，或改用粘贴导入",
+        "error",
+      );
+      if (globalThis.confirm?.(
+        "相机权限已被关闭，打开系统设置给 X邮箱开启相机权限？",
+      )) {
+        globalThis.AndroidScan?.openSettings?.();
+      }
+    } else if (code === "no-camera") {
+      setStatus(status, "这台设备没有可用摄像头，请改用粘贴导入 2FA", "error");
+    } else {
+      setStatus(
+        status,
+        "相机打开失败，请重试扫描，或改用粘贴导入 2FA",
+        "error",
+      );
+    }
+  };
+
   async function startTwofaScan() {
+    // Android: native scanner (permission prompt, then viewfinder).
+    if (typeof globalThis.AndroidScan?.start === "function") {
+      setStatus(status, "正在打开相机…", "success");
+      globalThis.AndroidScan.start();
+      return;
+    }
     const box = doc.querySelector("#twofa-scan-box");
     const video = doc.querySelector("#twofa-video");
     const scanStatus = doc.querySelector("#twofa-scan-status");
     if (!navigator.mediaDevices?.getUserMedia || !video) {
-      setStatus(status, "这台设备打不开相机，请改用粘贴导入 2FA", "error");
+      setStatus(status, "这台设备没有可用摄像头，请改用粘贴导入 2FA", "error");
       return;
     }
     try {
@@ -1088,12 +1171,29 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         video: { facingMode: "environment" },
         audio: false,
       });
-    } catch {
-      setStatus(
-        status,
-        "相机权限被拒绝或没有摄像头，请允许相机权限，或改用粘贴导入 2FA",
-        "error",
-      );
+    } catch (error) {
+      const name = error?.name || "";
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        setStatus(
+          status,
+          "相机权限被拒绝：请在浏览器/系统设置里允许相机权限后，再点「扫描添加」",
+          "error",
+        );
+      } else if (name === "NotFoundError" || name === "OverconstrainedError") {
+        setStatus(status, "没有找到摄像头，请改用粘贴导入 2FA", "error");
+      } else if (name === "NotReadableError" || name === "AbortError") {
+        setStatus(
+          status,
+          "摄像头被占用或打开失败，请关掉其他用相机的应用后重试",
+          "error",
+        );
+      } else {
+        setStatus(
+          status,
+          `扫码失败（${name || "未知错误"}），请重试或改用粘贴导入 2FA`,
+          "error",
+        );
+      }
       return;
     }
     if (box) box.hidden = false;
@@ -1437,19 +1537,23 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         if (name === "all") {
           boundOnly = false;
           invalidOnly = false;
+          flagFilter = "";
           providerFilter = "";
           page = 1;
           renderAccounts();
           doc.defaultView?.scrollTo({ top: 0, behavior: "smooth" });
         } else if (name === "bound") {
+          // 已绑定 tab shows red + green flag accounts together.
           boundOnly = true;
           invalidOnly = false;
+          flagFilter = "";
           page = 1;
           renderAccounts();
           doc.querySelector(".account-panel")?.scrollIntoView({ behavior: "smooth" });
         } else if (name === "invalid") {
           invalidOnly = true;
           boundOnly = false;
+          flagFilter = "";
           page = 1;
           renderAccounts();
           doc.querySelector(".account-panel")?.scrollIntoView({ behavior: "smooth" });
@@ -1902,7 +2006,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     });
   }
 
-  // Long-press an email (~0.5s) toggles bound; short press opens mail.
+  // Long-press an email (~0.5s) copies the prefix before "@";
+  // short press opens mail. Marking is flag buttons only.
   // The click that follows a fired long-press must be swallowed, but
   // only that click: previously a bare boolean stayed set whenever
   // the release produced no click on the rows (finger slid off,
@@ -1922,21 +2027,21 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       longPressFiredFor = { id, at: Date.now() };
       const account = accountById(state, id);
       if (!account) return;
-      await run(
-        () => updateBound({ api, state, id, bound: !account.bound }),
-        account.bound ? "已取消绑定" : "已标记绑定",
-      );
-      // Show the red/un-red change immediately, even while the
-      // finger is still down (renderAccounts() would defer it
-      // until release and the toggle looks like it never fired).
-      renderAccountsNow();
+      const prefix = String(account.email || "").split("@")[0];
+      if (!prefix) return;
+      try {
+        await copyText(prefix);
+        setStatus(status, `邮箱前缀已复制：${prefix}`, "success");
+      } catch {
+        setStatus(status, `复制失败，请手动复制邮箱前缀：${prefix}`, "error");
+      }
     }, 500);
   });
   rows.addEventListener("pointermove", (event) => {
     // Scrolling the list is not a long-press, but a fingertip is
     // not a mouse: contact jitter of 12px+ is normal on a phone,
     // and cancelling at 12px (1.6.18) killed the long-press
-    // before it could fire (freddy: 长按邮箱标记功能没了).
+    // before it could fire.
     // Only a real scroll drag cancels it.
     if (
       longPressStart
@@ -2031,6 +2136,18 @@ export function bootstrap(doc = document, api = new ApiClient()) {
             showDialog(dialog);
           }
         }
+      } else if (
+        button.dataset.action === "flag-red"
+        || button.dataset.action === "flag-green"
+      ) {
+        const color = button.dataset.action === "flag-red" ? "red" : "green";
+        const label = color === "red" ? "红旗" : "绿旗";
+        const nextFlag = accountFlag(account) === color ? "" : color;
+        await run(
+          () => updateFlag({ api, state, id, flag: nextFlag }),
+          nextFlag ? `已标记${label}` : `已取消${label}标记`,
+        );
+        renderAccounts();
       } else if (button.dataset.action === "toggle-bound") {
         await run(
           () => updateBound({ api, state, id, bound: !account.bound }),
@@ -2177,11 +2294,12 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
 
   function showAllAccounts() {
-    if (!boundOnly && !invalidOnly && !providerFilter) {
+    if (!boundOnly && !invalidOnly && !providerFilter && !flagFilter) {
       return;
     }
     boundOnly = false;
     invalidOnly = false;
+    flagFilter = "";
     providerFilter = "";
     page = 1;
     renderAccounts();
@@ -2191,10 +2309,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   function toggleBoundOnly() {
     boundOnly = !boundOnly;
     invalidOnly = false;
+    flagFilter = "";
     page = 1;
     renderAccounts();
     if (boundOnly) {
-      const boundCount = state.accounts.filter((account) => account.bound).length;
+      const boundCount = state.accounts.filter((account) => accountFlag(account)).length;
       setStatus(
         status,
         `只显示已经绑定的邮箱（${boundCount} 个），再点一次「已经绑定」显示全部`,
@@ -2228,6 +2347,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       event.stopPropagation();
       if (button.dataset.providerFilter === "") {
         boundOnly = false;
+        flagFilter = "";
         providerFilter = "";
         page = 1;
         renderAccounts();
@@ -2338,6 +2458,28 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
 
   refreshAllButton?.addEventListener("click", refreshAllMail);
+
+  for (const color of ["red", "green"]) {
+    doc.querySelector(`#flag-filter-${color}`)?.addEventListener("click", () => {
+      flagFilter = flagFilter === color ? "" : color;
+      invalidOnly = false;
+      page = 1;
+      renderAccounts();
+      const label = color === "red" ? "红旗" : "绿旗";
+      if (flagFilter) {
+        const count = state.accounts.filter(
+          (account) => accountFlag(account) === color,
+        ).length;
+        setStatus(
+          status,
+          `只显示${label}邮箱（${count} 个），再点一次「${label}」显示全部`,
+          "success",
+        );
+      } else {
+        setStatus(status, "已显示全部账号", "success");
+      }
+    });
+  }
 
   doc.querySelector("#check-bound").addEventListener("click", async () => {
     const ids = [...selectedIds];

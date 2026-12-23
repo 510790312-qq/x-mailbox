@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     last_refresh_time TIMESTAMP WITH TIME ZONE,
     bound BOOLEAN NOT NULL DEFAULT FALSE,
     bound_at TIMESTAMP WITH TIME ZONE,
+    bound_flag TEXT NOT NULL DEFAULT '',
     token_valid BOOLEAN NOT NULL DEFAULT TRUE,
     verification_code_ciphertext TEXT,
     verification_code_received_at TIMESTAMP WITH TIME ZONE,
@@ -76,6 +77,14 @@ ALTER TABLE accounts
 
 ALTER TABLE accounts
     ADD COLUMN IF NOT EXISTS verification_code_sender TEXT;
+
+-- Red/green flag marks (freddy, 2026-12-23): '' = unmarked,
+-- 'red' / 'green' = marked. Existing bound accounts become red.
+ALTER TABLE accounts
+    ADD COLUMN IF NOT EXISTS bound_flag TEXT NOT NULL DEFAULT '';
+
+UPDATE accounts SET bound_flag = 'red'
+    WHERE bound = TRUE AND (bound_flag IS NULL OR bound_flag = '');
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,

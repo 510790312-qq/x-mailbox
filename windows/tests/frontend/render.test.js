@@ -71,7 +71,15 @@ test("account row shows copyable code and refresh action without refresh-time co
     .toBe("刷新邮件");
   expect(cells[5].querySelector('[data-action="mail"]')).toBeNull();
   expect([...cells[5].querySelectorAll("button")].map((button) => button.textContent))
-    .toEqual(["刷新邮件", "授权", "取消绑定", "删除"]);
+    .toEqual(["刷新邮件", "⚑", "⚐", "授权", "取消绑定", "删除"]);
+  // Flags stacked red over green right after 刷新邮件; bound = red marked.
+  const flagButtons = [...cells[5].querySelectorAll(".flag-button")];
+  expect(flagButtons.map((b) => b.dataset.action))
+    .toEqual(["flag-red", "flag-green"]);
+  expect(flagButtons[0].classList.contains("is-marked")).toBe(true);
+  expect(flagButtons[1].classList.contains("is-marked")).toBe(false);
+  expect(rows.querySelector(".account-email-link")
+    .classList.contains("is-flag-red")).toBe(true);
   expect(rows.querySelector('[data-action="reveal"]')).toBeNull();
   expect(rows.textContent).not.toContain("查看");
 });
@@ -118,4 +126,24 @@ test("formatTimeOnly shows HH:mm:ss and never a date", () => {
   expect(formatTimeOnly("not a date")).toBeNull();
   expect(formatTimeOnly(null)).toBeNull();
   expect(formatTimeOnly("")).toBeNull();
+});
+
+
+test("green flag marks email green and green flag button solid", () => {
+  const table = document.createElement("table");
+  const rows = document.createElement("tbody");
+  table.append(rows);
+  document.body.append(table);
+  renderAccountRow(rows, {
+    id: 3, email: "g@example.com", bound: true, flag: "green",
+    tokenValid: true,
+  });
+  const link = rows.querySelector(".account-email-link");
+  expect(link.classList.contains("is-flag-green")).toBe(true);
+  expect(link.title).toContain("绿旗");
+  expect(rows.querySelector('[data-action="flag-green"]')
+    .classList.contains("is-marked")).toBe(true);
+  expect(rows.querySelector('[data-action="flag-red"]')
+    .classList.contains("is-marked")).toBe(false);
+  expect(rows.textContent).toContain("绿旗");
 });

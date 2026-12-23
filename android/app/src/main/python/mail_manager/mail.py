@@ -466,19 +466,27 @@ class PostgresMailRepository:
         return row is not None
 
     def set_bound(self, account_id: int, bound: bool, now: datetime) -> bool:
+        # Detection result only: found bound adds a red flag to an
+        # unmarked account. Not found never clears a manual red/green
+        # flag -- those marks belong to the user (freddy, 2026-12-23).
         _validate_account_id(account_id)
         now = _as_utc(now)
         with self._transaction() as connection:
             row = connection.execute(
                 """
                 UPDATE accounts
-                SET bound = %s,
-                    bound_at = %s,
+                SET bound = CASE WHEN %s THEN TRUE ELSE bound END,
+                    bound_flag = CASE
+                        WHEN %s AND (bound_flag IS NULL OR bound_flag = '')
+                        THEN 'red' ELSE bound_flag END,
+                    bound_at = CASE
+                        WHEN %s AND bound_at IS NULL THEN %s
+                        ELSE bound_at END,
                     updated_at = %s
                 WHERE id = %s
                 RETURNING id
                 """,
-                (bound, now if bound else None, now, account_id),
+                (bound, bound, bound, now, now, account_id),
             ).fetchone()
         return row is not None
 
@@ -490,7 +498,8 @@ class PostgresMailRepository:
                 """
                 SELECT id, email
                 FROM accounts
-                WHERE bound = FALSE AND token_valid = TRUE
+                WHERE bound = FALSE AND (bound_flag IS NULL OR bound_flag = '')
+                      AND token_valid = TRUE
                 ORDER BY id
                 LIMIT %s
                 """,

@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-23e",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-30/x-mailbox-windows-setup-v44.exe",
-    "notes": "PC v44：安装/卸载前自动关闭正在运行的旧版 X邮箱（先调退出接口优雅退出，不行只结束安装目录下的进程），修复升级时「无法打开要写入的文件 python\\_bz2.pyd」文件占用弹窗；关不掉时给出中文提示。升级保留账号数据，启动仍无黑色窗口。安卓仍 1.6.22，无变化。",
-    "size": 13378349,
-    "sha256": "5b08da28916f96b65c93eb40c8a948ef2019b4a95d3f1e52ed69c19090e301c8"
+    "version": "2026-12-23f",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-31/x-mailbox-windows-setup-v45.exe",
+    "notes": "安卓：账号清单检测绑定改红旗/绿旗筛选按钮，刷新邮件后红旗在上绿旗在下上下排，点旗标记/取消，点红旗只看红旗、点绿旗只看绿旗，导航已绑定显示红+绿；旧已绑定自动变红旗。长按邮箱复制@前面内容。2FA扫描改原生相机（点扫描弹权限，允许后取景扫码），从图片识别可打开相册。PC同步旗子数据与长按复制，保留检测绑定。",
+    "size": 13379970,
+    "sha256": "6710ff3aaca947aae94f5a3570fc50fa779e45eab7fae9b0d7ad4f95d362c8cc"
   },
   "android": {
-    "version": "1.6.22",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-30/x-mailbox-android-1.6.22.apk",
-    "notes": "PC v44：安装/卸载前自动关闭正在运行的旧版 X邮箱（先调退出接口优雅退出，不行只结束安装目录下的进程），修复升级时「无法打开要写入的文件 python\\_bz2.pyd」文件占用弹窗；关不掉时给出中文提示。升级保留账号数据，启动仍无黑色窗口。安卓仍 1.6.22，无变化。",
-    "size": 47875529,
-    "sha256": "e35c5f744dbf8baf5a32a358cdf4de4b1f6325d3845e3a3bb6bda640c65ecb88"
+    "version": "1.6.23",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-31/x-mailbox-android-1.6.23.apk",
+    "notes": "安卓：账号清单检测绑定改红旗/绿旗筛选按钮，刷新邮件后红旗在上绿旗在下上下排，点旗标记/取消，点红旗只看红旗、点绿旗只看绿旗，导航已绑定显示红+绿；旧已绑定自动变红旗。长按邮箱复制@前面内容。2FA扫描改原生相机（点扫描弹权限，允许后取景扫码），从图片识别可打开相册。PC同步旗子数据与长按复制，保留检测绑定。",
+    "size": 48121347,
+    "sha256": "9597e07733c5fbd092255dfb77269d1d1bc2cabc5127719770219e269ad3fd9a"
   }
 }

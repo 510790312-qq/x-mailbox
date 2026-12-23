@@ -1525,3 +1525,52 @@ body.has-bottom-nav th:nth-child(1), body.has-bottom-nav td:nth-child(1) {
 #mail-account { cursor: pointer; }
 
 body.has-bottom-nav #shutdown-button { display: none; }
+
+/* 2026-12-23: 红旗/绿旗标记 (freddy). Android header: 检测绑定
+   becomes 红旗/绿旗 filter buttons; PC keeps 检测绑定. Row flags
+   stacked red over green right after 刷新邮件. */
+.flag-filter { display: none; }
+body.has-bottom-nav .flag-filter { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+body.has-bottom-nav #check-bound { display: none; }
+.flag-glyph-red { color: #d92d20; }
+.flag-glyph-green { color: #12805c; }
+.flag-filter-count { font-size: .72rem; opacity: .75; font-variant-numeric: tabular-nums; }
+body.has-bottom-nav .flag-filter-red.is-active {
+  color: #fff; border-color: #d92d20; background: #d92d20;
+}
+body.has-bottom-nav .flag-filter-green.is-active {
+  color: #fff; border-color: #12805c; background: #12805c;
+}
+body.has-bottom-nav .flag-filter.is-active .flag-glyph { color: #fff; }
+body.has-bottom-nav .batch-actions .button { padding-inline: 2px; font-size: .8rem; white-space: nowrap; }
+.flag-buttons { display: none; }
+body.has-bottom-nav .flag-buttons {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 auto;
+  vertical-align: middle;
+}
+.flag-button {
+  width: 30px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid rgb(28 43 37 / 14%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 65%);
+  color: #98a29c;
+  font-size: 1rem;
+  line-height: 1.15;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.flag-button.flag-red.is-marked { color: #fff; border-color: #d92d20; background: #d92d20; }
+.flag-button.flag-green.is-marked { color: #fff; border-color: #12805c; background: #12805c; }
+.flag-button.flag-red:not(.is-marked) { color: rgb(217 45 32 / 45%); }
+.flag-button.flag-green:not(.is-marked) { color: rgb(18 128 92 / 45%); }
+body.dark .flag-button { background: #1d2320; border-color: #333b36; }
+.account-email-link.is-flag-red { color: #d92d20; font-weight: 800; }
+.account-email-link.is-flag-green { color: #12805c; font-weight: 800; }
+body.dark .account-email-link.is-flag-red { color: #ff7a6e; }
+body.dark .account-email-link.is-flag-green { color: #3ecf8e; }

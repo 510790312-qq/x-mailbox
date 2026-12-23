@@ -203,3 +203,27 @@ def test_security_and_contribution_policies_are_present():
     assert "红-绿-重构" in contributing
     assert "GPL-3.0-only" in contributing
     assert "秘密" in contributing
+
+
+def test_android_shell_implements_file_chooser_and_native_scan():
+    # Android WebView does nothing for <input type=file> unless the
+    # shell implements onShowFileChooser (2FA 从图片识别 / import file).
+    candidates = [
+        Path("../x-mailbox-android/app/src/main/java/com/freddy/xmailbox"
+             "/MainActivity.java"),
+        Path("../android/app/src/main/java/com/freddy/xmailbox"
+             "/MainActivity.java"),
+    ]
+    main_activity = next((p for p in candidates if p.exists()), None)
+    if main_activity is None:
+        import pytest
+        pytest.skip("Android shell sources not present")
+    source = main_activity.read_text(encoding="utf-8")
+    assert "onShowFileChooser" in source
+    assert "parseResult(resultCode, data)" in source
+    assert "onReceiveValue(null)" in source  # cancel always callbacks
+    assert "AndroidScan" in source
+    assert "ScanActivity" in source
+    scan = main_activity.with_name("ScanActivity.java")
+    assert scan.exists()
+    assert "com.google.zxing" in scan.read_text(encoding="utf-8")

@@ -282,13 +282,21 @@ test("isAndroidApp detects the Android clipboard bridge", () => {
 
 test("filterAccounts supports bound and invalid navigation filters", () => {
   const accounts = [
-    { email: "a@outlook.com", bound: true, tokenValid: true },
-    { email: "b@outlook.com", bound: false, tokenValid: false },
-    { email: "c@126.com", bound: true, tokenValid: false },
+    { email: "a@outlook.com", bound: true, flag: "red", tokenValid: true },
+    { email: "b@outlook.com", bound: false, flag: "", tokenValid: false },
+    { email: "c@126.com", bound: true, flag: "green", tokenValid: false },
+    { email: "d@126.com", bound: true, tokenValid: true },
   ];
-  expect(filterAccounts(accounts).map((a) => a.email)).toHaveLength(3);
+  expect(filterAccounts(accounts).map((a) => a.email)).toHaveLength(4);
+  // 已绑定 = red + green (legacy bound without flag counts as red).
   expect(filterAccounts(accounts, { boundOnly: true }).map((a) => a.email))
-    .toEqual(["a@outlook.com", "c@126.com"]);
+    .toEqual(["a@outlook.com", "c@126.com", "d@126.com"]);
+  expect(filterAccounts(accounts, { flagFilter: "red" }).map((a) => a.email))
+    .toEqual(["a@outlook.com", "d@126.com"]);
+  expect(filterAccounts(accounts, { flagFilter: "green" }).map((a) => a.email))
+    .toEqual(["c@126.com"]);
   expect(filterAccounts(accounts, { invalidOnly: true }).map((a) => a.email))
     .toEqual(["b@outlook.com", "c@126.com"]);
+  expect(filterAccounts(accounts, { flagFilter: "green", query: "126" })
+    .map((a) => a.email)).toEqual(["c@126.com"]);
 });

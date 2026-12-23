@@ -11,6 +11,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -23,6 +24,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
@@ -44,6 +46,7 @@ public class MainActivity extends ComponentActivity {
 
     private WebView webView;
     private PermissionRequest pendingCameraRequest;
+    private ValueCallback<Uri[]> filePathCallback;
     private static volatile int serverPort = -1;
     private static volatile String serverError = null;
 
@@ -80,6 +83,60 @@ public class MainActivity extends ComponentActivity {
             } catch (Exception e) {
                 return false;
             }
+        }
+    }
+
+    /**
+     * Native 2FA QR scanning. WebView getUserMedia failed on-device
+     * with a permission error despite manifest + runtime request +
+     * WebChromeClient grant, so scanning bypasses WebView media
+     * entirely: request CAMERA here, open ScanActivity (Camera2 +
+     * ZXing), hand the text back to the page for import.
+     */
+    public class ScanBridge {
+        @JavascriptInterface
+        public boolean start() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.CAMERA)
+                        == PackageManager.PERMISSION_GRANTED) {
+                    launchScanner();
+                } else {
+                    requestPermissions(
+                            new String[]{Manifest.permission.CAMERA}, 2002);
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean openSettings() {
+            try {
+                Intent intent = new Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+    }
+
+    private void launchScanner() {
+        try {
+            startActivityForResult(
+                    new Intent(this, ScanActivity.class), 2003);
+        } catch (Exception e) {
+            notifyScanError("camera-error");
+        }
+    }
+
+    private void notifyScanError(String code) {
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "window.__xmailScanError && window.__xmailScanError('"
+                            + code + "')", null);
         }
     }
 
@@ -152,6 +209,30 @@ public class MainActivity extends ComponentActivity {
         });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public boolean onShowFileChooser(
+                    WebView view,
+                    ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                // Without this, <input type=file> clicks do nothing in
+                // Android WebView (freddy: 从图片识别点击没反应).
+                // Covers 2FA image scan and account import file alike;
+                // accept types come from the page's accept attribute.
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(intent, 2004);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+            }
+
+            @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 // Only camera (video capture) for 2FA QR scanning; the
                 // runtime CAMERA permission is requested here, i.e. only
@@ -180,6 +261,7 @@ public class MainActivity extends ComponentActivity {
         webView.addJavascriptInterface(new ClipboardBridge(), "AndroidClipboard");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdate");
         webView.addJavascriptInterface(new NavBridge(), "AndroidNav");
+        webView.addJavascriptInterface(new ScanBridge(), "AndroidScan");
         ComposeView composeView = new ComposeView(this);
         composeView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -263,6 +345,36 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 2004) {
+            // File chooser: always deliver (null on cancel) so the
+            // page never waits forever and can open it again.
+            if (filePathCallback != null) {
+                Uri[] uris = WebChromeClient.FileChooserParams
+                        .parseResult(resultCode, data);
+                filePathCallback.onReceiveValue(uris);
+                filePathCallback = null;
+            }
+            return;
+        }
+        if (requestCode != 2003) return;
+        String text = data == null ? null
+                : data.getStringExtra(ScanActivity.EXTRA_TEXT);
+        String error = data == null ? null
+                : data.getStringExtra(ScanActivity.EXTRA_ERROR);
+        if (resultCode == RESULT_OK && text != null && webView != null) {
+            webView.evaluateJavascript(
+                    "window.__xmailScanResult && window.__xmailScanResult("
+                            + org.json.JSONObject.quote(text) + ")", null);
+        } else if (error != null) {
+            notifyScanError(error);
+        }
+        // Plain cancel (back / 取消扫描） needs no page message.
+    }
+
+    @Override
     protected void onDestroy() {
         if (webView != null) {
             webView.destroy();
@@ -275,6 +387,19 @@ public class MainActivity extends ComponentActivity {
     public void onRequestPermissionsResult(int requestCode,
             String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2002) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchScanner();
+            } else {
+                // No rationale after a denial = permanently denied
+                // (or "don't ask again"); the page guides to settings.
+                boolean permanent = !shouldShowRequestPermissionRationale(
+                        Manifest.permission.CAMERA);
+                notifyScanError(permanent ? "denied-permanent" : "denied");
+            }
+            return;
+        }
         if (requestCode == 2001 && pendingCameraRequest != null) {
             if (grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {

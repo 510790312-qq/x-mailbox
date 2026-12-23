@@ -29,9 +29,10 @@ from mail_manager.models import (
 BATCH_DELETE_LIMIT = 1000
 EXPORT_BATCH_SIZE = 100
 _IMPORT_FIELDS = frozenset({"email", "password", "clientId", "refreshToken"})
-_OPTIONAL_IMPORT_FIELDS = frozenset({"clientSecret", "recoveryEmail"})
+_OPTIONAL_IMPORT_FIELDS = frozenset({"clientSecret", "recoveryEmail", "flag", "bound"})
+FLAG_VALUES = frozenset({"", "red", "green"})
 IMAP_CLIENT_ID = "imap-password"
-_UPDATE_FIELDS = frozenset({"bound", "token_valid"})
+_UPDATE_FIELDS = frozenset({"bound", "token_valid", "flag"})
 
 
 class InvalidAccountPayload(ValueError):
@@ -117,7 +118,7 @@ class PostgresAccountRepository:
                 SELECT id, email, last_refresh_time, bound, bound_at, token_valid,
                        verification_code_ciphertext,
                        verification_code_received_at,
-                       verification_code_sender
+                       verification_code_sender, bound_flag
                 FROM accounts
                 ORDER BY id
                 """
@@ -168,6 +169,22 @@ class PostgresAccountRepository:
                         getattr(account, "recovery_email", None),
                     ),
                 )
+                flag = getattr(account, "bound_flag", None)
+                if flag is not None:
+                    # Import specified a flag: set it ('' clears).
+                    # Unspecified imports keep any existing mark.
+                    connection.execute(
+                        """
+                        UPDATE accounts
+                        SET bound_flag = %s, bound = %s,
+                            bound_at = CASE WHEN %s
+                                THEN COALESCE(bound_at, CURRENT_TIMESTAMP)
+                                ELSE NULL END
+                        WHERE email_normalized = %s
+                        """,
+                        (flag, bool(flag), bool(flag),
+                         account.email_normalized),
+                    )
         return len(pending)
 
     def get_credentials(self, account_id: int) -> EncryptedCredentials | None:
@@ -198,7 +215,8 @@ class PostgresAccountRepository:
                        refresh_token_ciphertext,
                        COUNT(*) OVER() AS total_count,
                        client_secret_ciphertext,
-                       recovery_email
+                       recovery_email,
+                       bound_flag
                 FROM accounts
                 ORDER BY id
                 LIMIT %s
@@ -221,10 +239,10 @@ class PostgresAccountRepository:
             try:
                 # Prime cleanup before returning without exposing a data item.
                 yield
-                yield EncryptedCredentials(*first[:4], first[5] if len(first) > 5 else None, first[6] if len(first) > 6 else None)
+                yield EncryptedCredentials(*first[:4], first[5] if len(first) > 5 else None, first[6] if len(first) > 6 else None, first[7] if len(first) > 7 and first[7] else "")
                 while rows := cursor.fetchmany(batch_size):
                     for row in rows:
-                        yield EncryptedCredentials(*row[:4], row[5] if len(row) > 5 else None, row[6] if len(row) > 6 else None)
+                        yield EncryptedCredentials(*row[:4], row[5] if len(row) > 5 else None, row[6] if len(row) > 6 else None, row[7] if len(row) > 7 and row[7] else "")
             except BaseException:
                 error_info = sys.exc_info()
                 raise
@@ -246,10 +264,22 @@ class PostgresAccountRepository:
 
         assignments = []
         parameters: list[object] = []
-        if "bound" in changes:
+        if "flag" in changes:
+            flag = changes["flag"]
+            if flag not in FLAG_VALUES:
+                raise ValueError("unsupported flag value")
+            assignments.extend(
+                ("bound_flag = %s", "bound = %s", "bound_at = %s")
+            )
+            parameters.extend((flag, bool(flag), now if flag else None))
+        elif "bound" in changes:
             bound = changes["bound"]
-            assignments.extend(("bound = %s", "bound_at = %s"))
-            parameters.extend((bound, now if bound else None))
+            assignments.extend(
+                ("bound = %s", "bound_at = %s", "bound_flag = %s")
+            )
+            parameters.extend(
+                (bound, now if bound else None, "red" if bound else "")
+            )
         if "token_valid" in changes:
             assignments.append("token_valid = %s")
             parameters.append(changes["token_valid"])
@@ -263,7 +293,7 @@ class PostgresAccountRepository:
             RETURNING id, email, last_refresh_time, bound, bound_at, token_valid,
                       verification_code_ciphertext,
                       verification_code_received_at,
-                      verification_code_sender
+                      verification_code_sender, bound_flag
         """
         with db.transaction(self._connection()) as connection:
             row = connection.execute(statement, tuple(parameters)).fetchone()
@@ -335,6 +365,7 @@ class AccountsService:
                     else None
                 ),
                 recovery_email=account.get("recoveryEmail") or None,
+                bound_flag=account.get("flag"),
             )
             for account in accounts
         ]
@@ -353,14 +384,23 @@ class AccountsService:
         return _DecryptingCredentialIterator(encrypted, self._decrypt)
 
     def update_bound(self, account_id: int, payload: object) -> AccountMetadata:
-        if (
-            not isinstance(payload, dict)
-            or set(payload) != {"bound"}
-            or type(payload["bound"]) is not bool
+        if isinstance(payload, dict) and set(payload) == {"flag"}:
+            flag = payload["flag"]
+            if flag is None:
+                flag = ""
+            if flag not in FLAG_VALUES:
+                raise InvalidAccountPayload
+            changes: dict[str, object] = {"flag": flag}
+        elif (
+            isinstance(payload, dict)
+            and set(payload) == {"bound"}
+            and type(payload["bound"]) is bool
         ):
+            changes = {"bound": payload["bound"]}
+        else:
             raise InvalidAccountPayload
         updated = self._repository.update_flags(
-            account_id, {"bound": payload["bound"]}, _as_utc(self._clock())
+            account_id, changes, _as_utc(self._clock())
         )
         if updated is None:
             raise AccountNotFound
@@ -394,6 +434,7 @@ class AccountsService:
                 else None
             ),
             recovery_email=getattr(credentials, "recovery_email", None),
+            bound_flag=getattr(credentials, "bound_flag", "") or "",
         )
 
 
@@ -424,6 +465,8 @@ def _metadata_from_row(row: Sequence[object]) -> AccountMetadata:
             _as_utc(row[7]) if len(row) > 7 and row[7] is not None else None
         ),
         verification_code_sender=row[8] if len(row) > 8 else None,
+        bound_flag=(row[9] if len(row) > 9 and row[9] else
+                    ("red" if bound else "")),
     )
 
 
@@ -439,6 +482,8 @@ def _serialize_metadata(account: AccountMetadata) -> dict[str, object]:
         "email": account.email,
         "lastRefreshTime": _serialize_timestamp(account.last_refresh_time),
         "bound": account.bound,
+        "flag": getattr(account, "bound_flag", "") or
+                ("red" if account.bound else ""),
         "boundAt": _serialize_timestamp(account.bound_at),
         "tokenValid": account.token_valid,
         "verificationCode": getattr(account, "verification_code", None),
@@ -480,6 +525,14 @@ def _validate_import_payload(payload: object, limit: int) -> list[dict[str, str]
             value = account[field]
             if not isinstance(value, str) or len(value) > maximum:
                 raise InvalidAccountPayload
+        if "flag" in account and account["flag"] not in FLAG_VALUES:
+            raise InvalidAccountPayload
+        if "bound" in account and type(account["bound"]) is not bool:
+            raise InvalidAccountPayload
+        if "flag" not in account and account.get("bound"):
+            account["flag"] = "red"
+        elif "flag" not in account and "bound" in account:
+            account["flag"] = ""
         if not account["email"].strip():
             raise InvalidAccountPayload
         if bool(account["clientId"].strip()) != bool(
@@ -578,6 +631,8 @@ def export_accounts():
                     record_payload["clientSecret"] = record.client_secret
                 if record.recovery_email:
                     record_payload["recoveryEmail"] = record.recovery_email
+                if getattr(record, "bound_flag", ""):
+                    record_payload["flag"] = record.bound_flag
                 yield json.dumps(record_payload, ensure_ascii=False) + "\n"
         finally:
             credentials.close()

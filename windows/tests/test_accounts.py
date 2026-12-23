@@ -118,6 +118,7 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "email": "first@example.test",
             "lastRefreshTime": "2026-07-13T07:00:00Z",
             "bound": True,
+            "flag": "red",
             "boundAt": "2026-07-12T08:00:00Z",
             "tokenValid": True,
             "verificationCode": "482913",
@@ -129,6 +130,7 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "email": "second@example.test",
             "lastRefreshTime": None,
             "bound": False,
+            "flag": "",
             "boundAt": None,
             "tokenValid": False,
             "verificationCode": None,
@@ -802,7 +804,7 @@ def test_postgres_credentials_patch_and_deletes_are_parameterized():
         7, {"bound": True}, NOW
     )
     assert updated.bound is True
-    assert update_connection.executed[0][1] == (True, NOW, 7)
+    assert update_connection.executed[0][1] == (True, NOW, "red", 7)
 
     delete_connection = RecordingConnection(rows=[(7,)])
     assert PostgresAccountRepository(delete_connection).delete_account(7) is True
@@ -821,3 +823,117 @@ def test_postgres_update_rejects_dynamic_columns_outside_fixed_allowlist():
         repository.update_flags(1, {"bound = TRUE; DROP TABLE accounts": True}, NOW)
 
     assert connection.executed == []
+
+
+def test_patch_flag_red_green_toggle_and_switch(account_app):
+    app, repository, _ = account_app
+    client = app.test_client()
+    headers = _login_headers(client)
+
+    # Account 2 starts unmarked: mark red, switch to green, toggle off.
+    for flag, bound in (("red", True), ("green", True), ("", False)):
+        response = client.patch(
+            "/api/accounts/2", json={"flag": flag}, headers=headers
+        )
+        assert response.status_code == 200
+        assert response.get_json()["flag"] == flag
+        assert response.get_json()["bound"] is bound
+        assert repository.accounts[2].bound_flag == flag
+        assert repository.accounts[2].bound is bound
+
+    # Legacy bound=true marks red; bound=false clears any flag.
+    response = client.patch("/api/accounts/2", json={"bound": True}, headers=headers)
+    assert response.get_json()["flag"] == "red"
+    client.patch("/api/accounts/2", json={"flag": "green"}, headers=headers)
+    response = client.patch(
+        "/api/accounts/2", json={"bound": False}, headers=headers
+    )
+    assert response.get_json()["flag"] == ""
+
+
+@pytest.mark.parametrize("payload", [{"flag": "blue"}, {"flag": True},
+                                     {"flag": "red", "bound": True}])
+def test_patch_rejects_invalid_flag(account_app, payload):
+    app, repository, _ = account_app
+    client = app.test_client()
+    headers = _login_headers(client)
+    original = repository.accounts[1]
+    response = client.patch("/api/accounts/1", json=payload, headers=headers)
+    assert response.status_code == 400
+    assert repository.accounts[1] == original
+
+
+def test_import_and_export_preserve_flag(account_app):
+    app, repository, _ = account_app
+    client = app.test_client()
+    headers = _login_headers(client)
+
+    response = client.post(
+        "/api/accounts/import",
+        json={"accounts": [_account("green@example.test", flag="green"),
+                           _account("legacy@example.test", bound=True)]},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    by_email = {a.email: a for a in repository.accounts.values()}
+    assert by_email["green@example.test"].bound_flag == "green"
+    assert by_email["green@example.test"].bound is True
+    assert by_email["legacy@example.test"].bound_flag == "red"
+
+    # Re-import without a flag keeps the existing mark.
+    client.post(
+        "/api/accounts/import",
+        json={"accounts": [_account("green@example.test")]},
+        headers=headers,
+    )
+    by_email = {a.email: a for a in repository.accounts.values()}
+    assert by_email["green@example.test"].bound_flag == "green"
+
+
+def test_sqlite_migration_turns_existing_bound_into_red_flag(tmp_path):
+    path = tmp_path / "old.db"
+    connection = db.connect_database(f"sqlite:{path}")
+    try:
+        connection.execute(
+            """
+            CREATE TABLE accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                email_normalized TEXT NOT NULL UNIQUE,
+                password_ciphertext TEXT NOT NULL,
+                client_id TEXT NOT NULL,
+                refresh_token_ciphertext TEXT NOT NULL,
+                bound BOOLEAN NOT NULL DEFAULT FALSE,
+                bound_at TIMESTAMP,
+                token_valid BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO accounts (email, email_normalized,"
+            " password_ciphertext, client_id, refresh_token_ciphertext,"
+            " bound) VALUES ('a@x.test', 'a@x.test', 'p', 'c', 't', 1),"
+            " ('b@x.test', 'b@x.test', 'p', 'c', 't', 0)"
+        )
+        connection.commit()
+        with db.transaction(connection):
+            db.execute_schema(connection, db.read_schema())
+        rows = connection.execute(
+            "SELECT email, bound_flag FROM accounts ORDER BY id"
+        ).fetchall()
+        assert rows == [("a@x.test", "red"), ("b@x.test", "")]
+        # Running the schema again must not resurrect a cleared flag.
+        connection.execute(
+            "UPDATE accounts SET bound = 0, bound_flag = '' WHERE id = 1"
+        )
+        connection.commit()
+        with db.transaction(connection):
+            db.execute_schema(connection, db.read_schema())
+        rows = connection.execute(
+            "SELECT bound_flag FROM accounts ORDER BY id"
+        ).fetchall()
+        assert rows == [("",), ("",)]
+    finally:
+        connection.close()

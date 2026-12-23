@@ -114,6 +114,7 @@ class FakeStoredAccount:
     last_refresh_time: object = None
     bound: bool = False
     bound_at: object = None
+    bound_flag: str = ""
     token_valid: bool = True
     verification_code_ciphertext: object = None
     verification_code_received_at: object = None
@@ -141,6 +142,7 @@ class FakeAccountRepository:
                 token_valid=account.token_valid,
                 verification_code_ciphertext=account.verification_code_ciphertext,
                 verification_code_received_at=account.verification_code_received_at,
+                bound_flag=getattr(account, "bound_flag", "") or ("red" if account.bound else ""),
             )
             for account in sorted(self.accounts.values(), key=lambda item: item.id)
         ]
@@ -170,6 +172,8 @@ class FakeAccountRepository:
                         password_ciphertext=account.password_ciphertext,
                         client_id=account.client_id,
                         refresh_token_ciphertext=account.refresh_token_ciphertext,
+                        bound=bool(getattr(account, "bound_flag", None)),
+                        bound_flag=getattr(account, "bound_flag", None) or "",
                     )
                     continue
                 self.accounts[existing.id] = replace(
@@ -179,6 +183,12 @@ class FakeAccountRepository:
                     client_id=account.client_id,
                     refresh_token_ciphertext=account.refresh_token_ciphertext,
                     token_valid=True,
+                    bound=(bool(account.bound_flag)
+                           if getattr(account, "bound_flag", None) is not None
+                           else existing.bound),
+                    bound_flag=(account.bound_flag
+                                if getattr(account, "bound_flag", None) is not None
+                                else getattr(existing, "bound_flag", "")),
                 )
         except BaseException:
             self.accounts = snapshot
@@ -206,11 +216,20 @@ class FakeAccountRepository:
         account = self.accounts.get(account_id)
         if account is None:
             return None
-        bound = changes.get("bound", account.bound)
+        if "flag" in changes:
+            flag = changes["flag"]
+            bound = bool(flag)
+        elif "bound" in changes:
+            bound = changes["bound"]
+            flag = "red" if bound else ""
+        else:
+            bound = account.bound
+            flag = getattr(account, "bound_flag", "") or ("red" if bound else "")
         token_valid = changes.get("token_valid", account.token_valid)
         updated = replace(
             account,
             bound=bound,
+            bound_flag=flag,
             bound_at=now if bound else None,
             token_valid=token_valid,
         )
@@ -474,10 +493,14 @@ class FakeMailRepository:
         account = self.accounts.get(account_id)
         if account is None:
             return False
+        flag = getattr(account, "bound_flag", "") or ("red" if account.bound else "")
+        if bound and not flag:
+            flag = "red"
         self.accounts[account_id] = replace(
             account,
-            bound=bound,
-            bound_at=now if bound else None,
+            bound=bool(flag) or bound,
+            bound_flag=flag,
+            bound_at=account.bound_at or (now if bound else None),
         )
         self.events.append(("bound", account_id, bound))
         return True

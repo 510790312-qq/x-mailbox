@@ -81,9 +81,11 @@ test("hero shows usage help; Android actions hide toggle-bound", async () => {
   const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
 
   expect(html).toContain("短按邮箱查看邮件");
-  expect(html).toContain("长按邮箱标记/取消绑定");
+  expect(html).toContain("长按邮箱复制前缀");
+  expect(html).toContain("点红旗/绿旗标记");
+  expect(html).not.toContain("长按邮箱标记");
   expect(html).toContain("点验证码复制");
-  expect(html).toContain("勾选邮箱可批量删除");
+  expect(html).toContain("勾选批量删除");
   // Android （has-bottom-nav) hides 标记绑定 button; PC keeps it.
   expect(css).toMatch(
     /body\.has-bottom-nav \.account-actions \[data-action="toggle-bound"\] \{ display: none; \}/,
@@ -92,4 +94,39 @@ test("hero shows usage help; Android actions hide toggle-bound", async () => {
   expect(css).toMatch(
     /body\.has-bottom-nav td:nth-child\(1\) \{[^}]*display: table-cell/,
   );
+});
+
+
+test("Android header flag filters replace check-bound; PC keeps it", async () => {
+  const html = await fs.readFile(path.join(STATIC_ROOT, "index.html"), "utf8");
+  const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
+  expect(html).toContain('id="flag-filter-red"');
+  expect(html).toContain('id="flag-filter-green"');
+  expect(html).toContain('id="check-bound"');
+  // Order in header: 一键刷新邮件, 检测绑定(PC), 红旗, 绿旗, 批量删除.
+  const order = ["refresh-all-mail", "check-bound", "flag-filter-red",
+    "flag-filter-green", "delete-selected"]
+    .map((id) => html.indexOf(`id="${id}"`));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(css).toMatch(/body\.has-bottom-nav #check-bound \{ display: none; \}/);
+  expect(css).toMatch(/\.flag-filter \{ display: none; \}/);
+  expect(css).toMatch(/body\.has-bottom-nav \.flag-buttons \{[^}]*flex-direction: column/);
+});
+
+test("Android scan uses native bridge; errors are classified", async () => {
+  const fs2 = await import("node:fs/promises");
+  const app = await fs2.readFile(
+    path.join(STATIC_ROOT, "js", "app.js"), "utf8");
+  // Native bridge preferred on Android; web camera stays for PC.
+  expect(app).toContain("AndroidScan");
+  expect(app).toContain("__xmailScanResult");
+  expect(app).toContain("__xmailScanError");
+  expect(app).toContain("denied-permanent");
+  expect(app).toContain("openSettings");
+  expect(app).toContain("NotAllowedError");
+  expect(app).toContain("NotFoundError");
+  expect(app).toContain("相机权限被拒绝");
+  expect(app).toContain("没有找到摄像头");
+  // The old one-size-fits-all message is gone.
+  expect(app).not.toContain("相机权限被拒绝或没有摄像头");
 });

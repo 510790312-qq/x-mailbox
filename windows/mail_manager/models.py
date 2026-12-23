@@ -18,6 +18,7 @@ class AccountMetadata:
     verification_code_ciphertext: str | None = field(default=None, repr=False)
     verification_code_received_at: datetime | None = None
     verification_code_sender: str | None = None
+    bound_flag: str = ""
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class RevealedCredentials:
     refresh_token: str = field(default="", repr=False)
     client_secret: str | None = field(default=None, repr=False)
     recovery_email: str | None = None
+    bound_flag: str = ""
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,8 @@ class EncryptedAccount:
     refresh_token_ciphertext: str = field(repr=False)
     client_secret_ciphertext: str | None = field(default=None, repr=False)
     recovery_email: str | None = None
+    # None = import did not specify a flag; keep any existing mark.
+    bound_flag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,7 @@ class EncryptedCredentials:
     refresh_token_ciphertext: str = field(repr=False)
     client_secret_ciphertext: str | None = field(default=None, repr=False)
     recovery_email: str | None = None
+    bound_flag: str = ""
 
 
 @dataclass(frozen=True)

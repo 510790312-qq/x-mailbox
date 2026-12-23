@@ -3,7 +3,10 @@ function normalizeAccount(account) {
     id: account.id,
     email: String(account.email || ""),
     lastRefreshTime: account.lastRefreshTime || null,
-    bound: Boolean(account.bound),
+    flag: account.flag === "red" || account.flag === "green"
+      ? account.flag
+      : (account.bound ? "red" : ""),
+    bound: Boolean(account.bound || account.flag),
     boundAt: account.boundAt || null,
     tokenValid: account.tokenValid !== false,
     verificationCode: account.verificationCode

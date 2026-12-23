@@ -26,3 +26,10 @@ Android SDK 35、Gradle 8.13、本地 Maven 仓库、签名 keystore）。
 其本身源自 Kyant0/AndroidLiquidGlass，Apache-2.0），位于
 `app/src/main/kotlin/com/taocrypt/micmask/ui2/glass/`，使用 Jetpack
 Compose + miuix-blur。宿主在 `com.freddy.xmailbox.NavHost`。
+
+## 2FA 扫码
+
+原生扫码（Camera2 预览 + ZXing core 3.5.3 解码，Apache-2.0，
+`com.freddy.xmailbox.ScanActivity`）：点「扫描添加」申请相机权限，
+扫到 otpauth 二维码自动导入。WebView getUserMedia 在真机上报权限
+错误，故安卓不再走 WebView 相机；PC 端仍用浏览器摄像头 + jsQR。

@@ -25,6 +25,7 @@ test("account state retains metadata but discards credential fields", () => {
     email: "user@example.com",
     lastRefreshTime: null,
     bound: false,
+    flag: "",
     boundAt: null,
     tokenValid: true,
     verificationCode: null,

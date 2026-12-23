@@ -443,7 +443,10 @@ def test_binding_uses_parsed_sender_domain_not_subject(address, bound):
     )
 
     assert service.check_bound(1) is bound
-    assert repository.accounts[1].bound is bound
+    # Detection only adds a red flag; not-found never clears an
+    # existing manual mark (account started bound=True -> red).
+    assert repository.accounts[1].bound is True
+    assert repository.accounts[1].bound_flag == "red"
     assert graph_client.events[-1][-1] == 100
 
 
