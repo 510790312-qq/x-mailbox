@@ -116,7 +116,8 @@ class PostgresAccountRepository:
                 """
                 SELECT id, email, last_refresh_time, bound, bound_at, token_valid,
                        verification_code_ciphertext,
-                       verification_code_received_at
+                       verification_code_received_at,
+                       verification_code_sender
                 FROM accounts
                 ORDER BY id
                 """
@@ -261,7 +262,8 @@ class PostgresAccountRepository:
             WHERE id = %s
             RETURNING id, email, last_refresh_time, bound, bound_at, token_valid,
                       verification_code_ciphertext,
-                      verification_code_received_at
+                      verification_code_received_at,
+                      verification_code_sender
         """
         with db.transaction(self._connection()) as connection:
             row = connection.execute(statement, tuple(parameters)).fetchone()
@@ -421,6 +423,7 @@ def _metadata_from_row(row: Sequence[object]) -> AccountMetadata:
         verification_code_received_at=(
             _as_utc(row[7]) if len(row) > 7 and row[7] is not None else None
         ),
+        verification_code_sender=row[8] if len(row) > 8 else None,
     )
 
 
@@ -441,6 +444,9 @@ def _serialize_metadata(account: AccountMetadata) -> dict[str, object]:
         "verificationCode": getattr(account, "verification_code", None),
         "verificationCodeReceivedAt": _serialize_timestamp(
             getattr(account, "verification_code_received_at", None)
+        ),
+        "verificationCodeSender": getattr(
+            account, "verification_code_sender", None
         ),
     }
 

@@ -266,6 +266,7 @@ class MailRepository(Protocol):
         code_ciphertext: str | None,
         now: datetime,
         received_at: datetime | None = None,
+        sender: str | None = None,
     ) -> bool: ...
 
     def random_unbound_candidates(self, limit: int) -> list[AccountSummary]: ...
@@ -442,6 +443,7 @@ class PostgresMailRepository:
         code_ciphertext: str | None,
         now: datetime,
         received_at: datetime | None = None,
+        sender: str | None = None,
     ) -> bool:
         _validate_account_id(account_id)
         now = _as_utc(now)
@@ -452,13 +454,14 @@ class PostgresMailRepository:
                 UPDATE accounts
                 SET verification_code_ciphertext = %s,
                     verification_code_received_at = %s,
+                    verification_code_sender = %s,
                     last_refresh_time = %s,
                     token_valid = TRUE,
                     updated_at = %s
                 WHERE id = %s
                 RETURNING id
                 """,
-                (code_ciphertext, received_at, now, now, account_id),
+                (code_ciphertext, received_at, sender, now, now, account_id),
             ).fetchone()
         return row is not None
 
@@ -713,14 +716,16 @@ class MailService:
         if type(include_messages) is not bool:
             raise InvalidMailPayload
         messages = self.list_mail(account_id, "inbox", MAX_MAIL_RESULTS)
-        code, received_at = _latest_verification_code(messages)
-        refreshed_at = self._record_mail_refresh(account_id, code, received_at)
+        code, received_at, sender = _latest_verification_code(messages)
+        refreshed_at = self._record_mail_refresh(
+            account_id, code, received_at, sender)
         result: dict[str, object] = {
             "id": account_id,
             "verificationCode": code,
             "verificationCodeReceivedAt": (
                 _serialize_timestamp(received_at) if received_at else None
             ),
+            "verificationCodeSender": sender if code else None,
             "lastRefreshTime": _serialize_timestamp(refreshed_at),
             "messageCount": len(messages),
             "tokenValid": True,
@@ -734,6 +739,7 @@ class MailService:
         account_id: int,
         code: str | None,
         received_at: datetime | None = None,
+        sender: str | None = None,
     ) -> datetime:
         now = _as_utc(self._clock())
         record = getattr(self._repository, "record_mail_refresh", None)
@@ -747,6 +753,7 @@ class MailService:
                 ciphertext,
                 now,
                 received_at if code else None,
+                sender if code else None,
             )
         except Exception:
             # Mail was read successfully; a persistence hiccup should not
@@ -761,7 +768,7 @@ class MailService:
 
     def verify_code_with_time(
         self, account_id: int, keyword: str | None, max_results: int
-    ) -> tuple[str, datetime | None, datetime]:
+    ) -> tuple[str, datetime | None, datetime, str | None]:
         _validate_account_id(account_id)
         if keyword is not None and (
             not isinstance(keyword, str) or len(keyword) > MAX_KEYWORD_LENGTH
@@ -784,10 +791,11 @@ class MailService:
             code = _message_verification_code(message)
             if code is not None:
                 received_at = _parse_message_datetime(message.get("date"))
+                sender = _project_name(message.get("sender"))
                 refreshed_at = self._record_mail_refresh(
-                    account_id, code, received_at
+                    account_id, code, received_at, sender
                 )
-                return code, received_at, refreshed_at
+                return code, received_at, refreshed_at, sender
         raise VerificationCodeNotFound
 
     def check_bound(
@@ -799,8 +807,8 @@ class MailService:
         bound = any(_is_openai_sender(message["sender"]) for message in messages)
         if not self._repository.set_bound(account_id, bound, _as_utc(self._clock())):
             raise MailAccountNotFound
-        code, received_at = _latest_verification_code(messages)
-        self._record_mail_refresh(account_id, code, received_at)
+        code, received_at, sender = _latest_verification_code(messages)
+        self._record_mail_refresh(account_id, code, received_at, sender)
         return bound
 
     def check_bound_batch(self, account_ids: Sequence[int]):
@@ -895,8 +903,11 @@ def _sender_address(raw_message: Mapping) -> str:
     raw_address = email_address.get("address", "")
     if not isinstance(raw_address, str):
         raise UpstreamProtocolError("Microsoft Graph returned an invalid sender")
-    _, address = parseaddr(raw_address)
-    return address
+    name, address = parseaddr(raw_address)
+    display = email_address.get("name")
+    if isinstance(display, str) and display.strip():
+        name = display.strip()
+    return f"{name} <{address}>" if name and address else address
 
 
 def _normalize_message(raw_message: object) -> MailView:
@@ -997,14 +1008,57 @@ def _parse_message_datetime(value: object) -> datetime | None:
     return _as_utc(parsed) if parsed is not None else None
 
 
+_KNOWN_PROJECTS = {
+    "openai.com": "OpenAI", "chatgpt.com": "ChatGPT",
+    "google.com": "Google", "gmail.com": "Google",
+    "microsoft.com": "Microsoft", "apple.com": "Apple",
+    "amazon.com": "Amazon", "github.com": "GitHub",
+    "facebook.com": "Facebook", "instagram.com": "Instagram",
+    "twitter.com": "Twitter", "x.com": "X",
+    "discord.com": "Discord", "telegram.org": "Telegram",
+    "netflix.com": "Netflix", "paypal.com": "PayPal",
+    "steamcommunity.com": "Steam", "steampowered.com": "Steam",
+    "tiktok.com": "TikTok", "linkedin.com": "LinkedIn",
+    "yahoo.com": "Yahoo", "163.com": "网易", "126.com": "网易",
+    "qq.com": "QQ", "alipay.com": "支付宝", "taobao.com": "淘宝",
+}
+
+
+def _project_name(sender: object) -> str | None:
+    """Project/sender name for the code label: display name first,
+    else derived from the sender domain. None -> UI shows 收到."""
+    if not isinstance(sender, str) or not sender.strip():
+        return None
+    name, address = parseaddr(sender)
+    name = name.strip().strip('"').strip()
+    if name and "@" not in name and len(name) <= 40:
+        return name
+    domain = address.rsplit("@", 1)[-1].casefold().strip(".") if "@" in address else ""
+    if not domain:
+        return None
+    parts = domain.split(".")
+    for i in range(len(parts) - 1):
+        known = _KNOWN_PROJECTS.get(".".join(parts[i:]))
+        if known:
+            return known
+    label = parts[-2] if len(parts) >= 2 else parts[0]
+    if not label or label in {"mail", "noreply", "no-reply", "notify"}:
+        return None
+    return label[:1].upper() + label[1:]
+
+
 def _latest_verification_code(
     messages: Sequence[Mapping],
-) -> tuple[str | None, datetime | None]:
+) -> tuple[str | None, datetime | None, str | None]:
     for message in messages:
         code = _message_verification_code(message)
         if code is not None:
-            return code, _parse_message_datetime(message.get("date"))
-    return None, None
+            return (
+                code,
+                _parse_message_datetime(message.get("date")),
+                _project_name(message.get("sender")),
+            )
+    return None, None, None
 
 
 class _CodeCandidate:
@@ -1389,8 +1443,10 @@ def verify_code(account_id: int):
     ):
         return _invalid_response()
     try:
-        code, received_at, refreshed_at = _service().verify_code_with_time(
-            account_id, payload.get("keyword"), payload["maxResults"]
+        code, received_at, refreshed_at, sender = (
+            _service().verify_code_with_time(
+                account_id, payload.get("keyword"), payload["maxResults"]
+            )
         )
     except InvalidMailPayload:
         return _invalid_response()
@@ -1401,6 +1457,7 @@ def verify_code(account_id: int):
         verificationCodeReceivedAt=(
             _serialize_timestamp(received_at) if received_at else None
         ),
+        verificationCodeSender=sender,
         lastRefreshTime=_serialize_timestamp(refreshed_at),
     )
 

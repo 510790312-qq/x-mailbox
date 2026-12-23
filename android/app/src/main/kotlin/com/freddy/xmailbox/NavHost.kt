@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -197,25 +196,30 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             }
         }
         val backdrop = rememberLayerBackdrop {
-            drawRect(surface)
+            // Backdrop must be the real page, like MicMask's own
+            // content layer. The previous opaque dark surface rect
+            // plus an 18%-alpha snapshot made the whole bar solid
+            // black and the pressed droplet's background broke up
+            // (freddy, 2026-12-23). The snapshot's bar zone is
+            // mirrored from the page above, so it contains no nav
+            // bar and cannot grey the icons out; the component's
+            // own translucent container colour darkens it enough
+            // for the white tab content.
+            if (snapshot == null) drawRect(surface)
             snapshot?.let { bitmap ->
-                // Semi-transparent: an opaque backdrop is drawn
-                // over the bar's icons/labels and hides them
-                // (the 1.6.13/1.6.14 grey blob). At low alpha the
-                // page still refracts through the glass edges
-                // while the tab content stays clearly visible. Alpha 0.18 keeps the glass transparent.
                 drawImage(
                     image = bitmap.asImageBitmap(),
                     dstOffset = IntOffset(0, snapshotTop),
                     dstSize = IntSize(bitmap.width, bitmap.height),
-                    alpha = 0.18f,
+                    alpha = 1f,
                 )
             }
         }
-        // statusBarsPadding: Compose content ignores the root
-        // View's padding, so without this the page (and the sticky
-        // account-list header at top:0) slides under the status bar.
-        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        // No statusBarsPadding here: MainActivity's root View
+        // already pads for the status bar, so adding it again in
+        // Compose double-counted the inset and left a large blank
+        // band above the hero poster (freddy, 2026-12-23).
+        Box(Modifier.fillMaxSize()) {
             AndroidView(
                 factory = { webView },
                 modifier = Modifier.fillMaxSize(),
@@ -257,7 +261,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             ) {
             FloatingBottomBar(
                 modifier = Modifier
-                    .padding(horizontal = 32.dp)
+                    .padding(horizontal = 40.dp)
                     .padding(top = 48.dp, bottom = 24.dp)
                     .graphicsLayer {
                         clip = false

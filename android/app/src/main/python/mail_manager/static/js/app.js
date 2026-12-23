@@ -1036,6 +1036,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       state.updateAccount(accountId, {
         verificationCode: result.verificationCode || null,
         verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        verificationCodeSender: result.verificationCodeSender || null,
         lastRefreshTime: result.lastRefreshTime || null,
         tokenValid: result.tokenValid !== false,
       });
@@ -1118,6 +1119,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       state.updateAccount(id, {
         verificationCode: result.verificationCode || null,
         verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        verificationCodeSender: result.verificationCodeSender || null,
         lastRefreshTime: result.lastRefreshTime || null,
         tokenValid: result.tokenValid !== false,
       });
@@ -1856,6 +1858,7 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       state.updateAccount(activeAccountId, {
         verificationCode: result.code,
         verificationCodeReceivedAt: result.verificationCodeReceivedAt || null,
+        verificationCodeSender: result.verificationCodeSender || null,
         lastRefreshTime: result.lastRefreshTime || new Date().toISOString(),
         tokenValid: true,
       });

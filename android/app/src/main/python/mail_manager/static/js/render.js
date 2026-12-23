@@ -108,10 +108,11 @@ export function renderAccountRow(
     );
     codeCell.append(codeButton);
     const receivedAt = formatTimeOnly(account.verificationCodeReceivedAt);
+    const project = account.verificationCodeSender || "收到";
     const time = element(
       "div",
       "verification-code-time",
-      receivedAt ? `收到：${receivedAt}` : "收到：--:--:--",
+      receivedAt ? `${project}：${receivedAt}` : `${project}：--:--:--`,
     );
     time.title = "验证码收到时间，不可复制";
     codeCell.append(time);

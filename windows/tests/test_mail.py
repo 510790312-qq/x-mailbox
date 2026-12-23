@@ -391,6 +391,8 @@ def test_refresh_mail_extracts_code_from_body_and_clears_stale_code():
 
     assert result["verificationCode"] == "731905"
     assert result["verificationCodeReceivedAt"] == "2026-07-13T07:00:00Z"
+    assert result["verificationCodeSender"] == "Example"
+    assert repository.accounts[1].verification_code_sender == "Example"
     assert result["messageCount"] == 2
     assert cipher.decrypt(
         repository.accounts[1].verification_code_ciphertext
@@ -404,6 +406,7 @@ def test_refresh_mail_extracts_code_from_body_and_clears_stale_code():
 
     assert result["verificationCode"] is None
     assert result["verificationCodeReceivedAt"] is None
+    assert result["verificationCodeSender"] is None
     assert repository.accounts[1].verification_code_ciphertext is None
     assert repository.accounts[1].verification_code_received_at is None
     assert repository.accounts[1].last_refresh_time == NOW
@@ -621,6 +624,7 @@ def test_mail_api_endpoints_return_public_shapes_and_preserve_batch_order():
         "id": 1,
         "verificationCode": "ABC123",
         "verificationCodeReceivedAt": "2026-07-13T07:00:00Z",
+        "verificationCodeSender": "OpenAI",
         "lastRefreshTime": "2026-07-13T08:00:00Z",
         "messageCount": 1,
         "tokenValid": True,
@@ -632,6 +636,7 @@ def test_mail_api_endpoints_return_public_shapes_and_preserve_batch_order():
     assert code_response.get_json() == {
         "code": "ABC123",
         "verificationCodeReceivedAt": "2026-07-13T07:00:00Z",
+        "verificationCodeSender": "OpenAI",
         "lastRefreshTime": "2026-07-13T08:00:00Z",
     }
     assert [item["id"] for item in batch_response.get_json()] == [2, 1]

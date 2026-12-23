@@ -17,6 +17,7 @@ class AccountMetadata:
     verification_code: str | None = field(default=None, repr=False)
     verification_code_ciphertext: str | None = field(default=None, repr=False)
     verification_code_received_at: datetime | None = None
+    verification_code_sender: str | None = None
 
 
 @dataclass(frozen=True)

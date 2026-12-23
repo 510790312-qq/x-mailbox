@@ -122,6 +122,7 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "tokenValid": True,
             "verificationCode": "482913",
             "verificationCodeReceivedAt": "2026-07-13T07:30:00Z",
+            "verificationCodeSender": None,
         },
         {
             "id": 2,
@@ -132,6 +133,7 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "tokenValid": False,
             "verificationCode": None,
             "verificationCodeReceivedAt": None,
+            "verificationCodeSender": None,
         },
     ]
     rendered = response.get_data(as_text=True)

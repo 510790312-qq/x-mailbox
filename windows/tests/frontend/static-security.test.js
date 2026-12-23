@@ -74,3 +74,22 @@ test("email column wider, code column fits time-only on one line", async () => {
   // 操作栏按钮: reliable taps
   expect(tail).toMatch(/\.account-actions \.table-action\s*\{[^}]*touch-action:\s*manipulation/);
 });
+
+
+test("hero shows usage help; Android actions hide toggle-bound", async () => {
+  const html = await fs.readFile(path.join(STATIC_ROOT, "index.html"), "utf8");
+  const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
+
+  expect(html).toContain("短按邮箱查看邮件");
+  expect(html).toContain("长按邮箱标记/取消绑定");
+  expect(html).toContain("点验证码复制");
+  expect(html).toContain("勾选邮箱可批量删除");
+  // Android （has-bottom-nav) hides 标记绑定 button; PC keeps it.
+  expect(css).toMatch(
+    /body\.has-bottom-nav \.account-actions \[data-action="toggle-bound"\] \{ display: none; \}/,
+  );
+  // Android checkbox column visible for batch delete.
+  expect(css).toMatch(
+    /body\.has-bottom-nav td:nth-child\(1\) \{[^}]*display: table-cell/,
+  );
+});

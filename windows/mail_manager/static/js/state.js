@@ -10,6 +10,7 @@ function normalizeAccount(account) {
       ? String(account.verificationCode)
       : null,
     verificationCodeReceivedAt: account.verificationCodeReceivedAt || null,
+    verificationCodeSender: account.verificationCodeSender || null,
   };
 }
 

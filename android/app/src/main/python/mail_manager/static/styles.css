@@ -887,9 +887,7 @@ body.dark.glass-frosted .bottom-nav-indicator {
   background: color-mix(in srgb, var(--leaf) 20%, transparent);
 }
 
-/* Android account table: only 邮箱 + 验证码 */
-body.has-bottom-nav th:nth-child(1),
-body.has-bottom-nav td:nth-child(1),
+/* Android account table: 选择框 + 邮箱 + 验证码 + 操作 */
 body.has-bottom-nav th:nth-child(3),
 body.has-bottom-nav td:nth-child(3),
 body.has-bottom-nav th:nth-child(4),
@@ -1370,3 +1368,34 @@ body.has-bottom-nav .account-actions .table-action { padding-inline: 8px; }
 @media (hover: none) {
   .table-action:hover:not(:disabled) { transform: none; }
 }
+
+/* 2026-12-23: 安卓邮箱前选择框，方便批量删除 (freddy).
+   Header select-all + per-row checkbox, big enough to tap. */
+body.has-bottom-nav th:nth-child(1),
+body.has-bottom-nav td:nth-child(1) {
+  display: table-cell;
+  width: 34px;
+  min-width: 34px;
+  padding-inline: 6px 0;
+  text-align: center;
+  vertical-align: middle;
+}
+body.has-bottom-nav td:nth-child(1) input[type="checkbox"],
+body.has-bottom-nav th:nth-child(1) input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 2026-12-23: 海报使用说明 + 安卓操作栏只留刷新邮件 (freddy).
+   标记绑定改长按邮箱，按钮在安卓隐藏，PC 保持不变。 */
+.hero-help {
+  margin: 6px 0 0;
+  font-size: .82rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 78%);
+}
+body.has-bottom-nav .hero-help { font-size: .78rem; }
+body.has-bottom-nav .account-actions [data-action="toggle-bound"] { display: none; }

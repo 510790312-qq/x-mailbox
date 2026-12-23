@@ -47,6 +47,7 @@ test("account row shows copyable code and refresh action without refresh-time co
     lastRefreshTime: "2026-12-17T01:39:36Z",
     verificationCode: "482913",
     verificationCodeReceivedAt: "2026-12-17T01:38:00Z",
+    verificationCodeSender: "OpenAI",
   });
 
   const cells = [...rows.querySelectorAll("td")];
@@ -63,7 +64,7 @@ test("account row shows copyable code and refresh action without refresh-time co
   const codeTime = cells[4].querySelector(".verification-code-time");
   expect(codeTime?.tagName).toBe("DIV");
   // Time only, no date (2026-12-23); not inside the copy button.
-  expect(codeTime?.textContent).toMatch(/^收到：\d{2}:38:00$/);
+  expect(codeTime?.textContent).toMatch(/^OpenAI：\d{2}:38:00$/);
   expect(codeTime?.textContent).not.toContain("2026");
   expect(codeTime?.closest("button")).toBeNull();
   expect(cells[5].querySelector('[data-action="refresh-mail"]')?.textContent)

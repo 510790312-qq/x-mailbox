@@ -107,7 +107,7 @@ public class MainActivity extends ComponentActivity {
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(Color.rgb(237, 241, 238));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(0, insets.getSystemWindowInsetTop(), 0,
                     insets.getSystemWindowInsetBottom());

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     token_valid BOOLEAN NOT NULL DEFAULT TRUE,
     verification_code_ciphertext TEXT,
     verification_code_received_at TIMESTAMP WITH TIME ZONE,
+    verification_code_sender TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (length(trim(email)) > 0),
@@ -72,6 +73,9 @@ ALTER TABLE accounts
 
 ALTER TABLE accounts
     ADD COLUMN IF NOT EXISTS verification_code_received_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE accounts
+    ADD COLUMN IF NOT EXISTS verification_code_sender TEXT;
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,

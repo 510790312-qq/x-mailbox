@@ -29,6 +29,7 @@ test("account state retains metadata but discards credential fields", () => {
     tokenValid: true,
     verificationCode: null,
     verificationCodeReceivedAt: null,
+    verificationCodeSender: null,
   }]);
   expect(JSON.stringify(state.accounts)).not.toContain("secret");
 });

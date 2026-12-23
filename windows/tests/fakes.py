@@ -117,6 +117,7 @@ class FakeStoredAccount:
     token_valid: bool = True
     verification_code_ciphertext: object = None
     verification_code_received_at: object = None
+    verification_code_sender: object = None
     recovery_email: object = None
     refresh_lease_token: str | None = None
     refresh_lease_expires_at: object = None
@@ -490,7 +491,7 @@ class FakeMailRepository:
         return True
 
     def record_mail_refresh(
-        self, account_id, code_ciphertext, now, received_at=None
+        self, account_id, code_ciphertext, now, received_at=None, sender=None
     ):
         account = self.accounts.get(account_id)
         if account is None:
@@ -499,6 +500,7 @@ class FakeMailRepository:
             account,
             verification_code_ciphertext=code_ciphertext,
             verification_code_received_at=received_at,
+            verification_code_sender=sender,
             last_refresh_time=now,
             token_valid=True,
         )
