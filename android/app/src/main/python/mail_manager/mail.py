@@ -8,6 +8,7 @@ import math
 import re
 import secrets
 import time
+import unicodedata
 from typing import Protocol
 
 from flask import (
@@ -59,24 +60,152 @@ REFRESH_LEASE_TTL = timedelta(seconds=30)
 FINALIZE_ATTEMPTS = 3
 FINALIZE_BACKOFF_SECONDS = 0.01
 _FOLDERS = frozenset({"inbox", "junkemail"})
+# Verification-code keywords across languages, most specific first.
+# Matching is accent-insensitive (see _normalize_code_text), so entries
+# may be written with or without diacritics. Generic one-word entries
+# ("code", "kod", ...) come last so a specific phrase wins when both
+# appear in the same message.
 _CODE_CONTEXTS = (
-    "verification code",
-    "security code",
-    "one-time code",
-    "one time code",
-    "verify code",
-    "please use",
-    "expires",
-    "验证码",
-    "otp",
-    "code",
+    # English
+    "verification code", "security code", "one-time code",
+    "one time code", "one-time passcode", "one time passcode",
+    "confirmation code", "authentication code", "login code",
+    "sign-in code", "sign in code", "access code", "verify code",
+    "passcode", "verification", "otp",
+    # Chinese (simplified / traditional)
+    "验证码", "驗證碼", "校验码", "校驗碼", "动态码", "動態碼",
+    "一次性密码", "一次性密碼", "安全码", "安全碼", "登入码", "登錄碼",
+    "验证", "驗證",
+    # Japanese
+    "認証コード", "確認コード", "ワンタイムパスワード",
+    "ワンタイムコード", "認証番号", "確認番号", "パスコード", "認証",
+    # Korean
+    "인증번호", "인증 코드", "인증코드", "확인 코드", "보안 코드",
+    "일회용 비밀번호", "인증",
+    # Spanish / Portuguese
+    "código de verificación", "código de seguridad",
+    "código de confirmación", "código de acceso",
+    "código de verificação", "código de segurança",
+    "código de confirmação", "verificación", "verificação",
+    # French
+    "code de vérification", "code de sécurité", "code de confirmation",
+    "code d'accès", "vérification",
+    # German
+    "bestätigungscode", "sicherheitscode", "verifizierungscode",
+    "zugangscode", "einmalcode", "bestätigungsnummer", "bestätigung",
+    # Italian / Dutch
+    "codice di verifica", "codice di sicurezza", "codice di conferma",
+    "verificatiecode", "beveiligingscode", "bevestigingscode",
+    # Russian / Ukrainian
+    "код подтверждения", "код безопасности", "проверочный код",
+    "код верификации", "одноразовый код", "подтверждения",
+    "код підтвердження", "код безпеки", "підтвердження",
+    # Arabic / Persian / Urdu / Hebrew
+    "رمز التحقق", "رمز التأكيد", "رمز الأمان", "رمز الدخول", "التحقق",
+    "کد تأیید", "کد تایید", "تصدیقی کوڈ", "کوڈ",
+    "קוד אימות", "קוד אישור",
+    # Hindi / Thai / Vietnamese / Indonesian / Malay
+    "सत्यापन कोड", "सुरक्षा कोड", "सत्यापन",
+    "รหัสยืนยัน", "รหัสความปลอดภัย", "ยืนยัน",
+    "mã xác minh", "mã xác thực", "mã otp", "xác minh",
+    "kode verifikasi", "kode keamanan", "kode konfirmasi", "verifikasi",
+    # Turkish / Polish / Czech / Slovak / Hungarian / Romanian / Greek
+    "doğrulama kodu", "güvenlik kodu", "onay kodu", "doğrulama",
+    "kod weryfikacyjny", "kod bezpieczeństwa", "weryfikacyjny",
+    "ověřovací kód", "bezpečnostní kód", "overovací kód",
+    "ellenőrző kód", "biztonsági kód",
+    "cod de verificare", "cod de securitate", "codul de verificare",
+    "codul",
+    "κωδικός επαλήθευσης", "κωδικός ασφαλείας", "επαλήθευσης",
+    # Scandinavian / Finnish
+    "verifieringskod", "säkerhetskod", "sikkerhedskode",
+    "bekreftelseskode", "vahvistuskoodi", "turvakoodi",
+    # Generic one-word fallbacks (word-boundary matched for ASCII)
+    "code", "código", "codice", "код", "رمز", "الرمز", "κωδικός", "kód",
+    "kodunuz", "kodunuzu", "kodu",
+    "kod", "kode", "รหัส", "कोड", "קוד", "コード", "코드",
+    "pin",
 )
-_CODE_PATTERN = re.compile(
-    r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]{4,8}(?![A-Za-z0-9]))"
-    r"(?=[A-Za-z0-9]*[0-9])([A-Za-z0-9]{4,8})(?![A-Za-z0-9])"
+# Weaker cues, tried only when no keyword above matched. These catch
+# phrasing like "enter 123456" / "请输入 123456" / "123456 を入力".
+_CODE_WEAK_CONTEXTS = (
+    "please use", "use the following", "enter", "input", "type in",
+    "valid for", "expires", "expiry",
+    "请输入", "请使用", "输入", "請輸入", "輸入",
+    "入力してください", "入力", "유효기간", "입력하세요", "입력",
+    "ingresa", "introduce", "introduzca", "insira", "digite",
+    "saisissez", "entrez", "geben sie", "eingeben",
+    "inserisci", "voer in", "введите", "ввести", "введіть",
+    "أدخل", "ادخل", "nhập", "masukkan", "girin", "wpisz",
+    "sign in", "log in", "login", "登录", "登入", "ログイン",
+    "로그인", "iniciar sesión", "se connecter", "anmelden",
 )
 _CODE_STOPWORDS = frozenset(
     {"code", "security", "verify", "your", "login", "openai"}
+)
+_CODE_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]+")
+
+
+def _normalize_code_text(text: str) -> str:
+    """Fold a message into a form code extraction can scan uniformly.
+
+    NFKC turns fullwidth digits/letters (１２３４５６) into ASCII and
+    non-breaking spaces into spaces; non-ASCII decimal digits
+    (Arabic-Indic ١٢٣, Devanagari १२३, ...) become ASCII digits;
+    zero-width characters (often sprinkled into HTML mail) are dropped;
+    Latin/Greek/Cyrillic combining accents are stripped so keyword
+    matching is accent-insensitive ("codigo" matches "código").
+    """
+    folded = unicodedata.normalize("NFKC", text)
+    chars = []
+    for char in folded:
+        if char in "\u200b\u200c\u200d\ufeff\u00ad":
+            continue
+        if char.isdigit() and not char.isascii():
+            try:
+                chars.append(str(unicodedata.digit(char)))
+                continue
+            except (TypeError, ValueError):
+                pass
+        chars.append(char)
+    decomposed = unicodedata.normalize("NFD", "".join(chars))
+    stripped = "".join(
+        char
+        for char in decomposed
+        if not (
+            0x0300 <= ord(char) <= 0x036F  # combining diacriticals
+            or 0x064B <= ord(char) <= 0x0652  # Arabic harakat
+            or 0x05B0 <= ord(char) <= 0x05BD  # Hebrew points
+        )
+    )
+    return unicodedata.normalize("NFC", stripped)
+
+
+def _context_pattern(context: str) -> re.Pattern:
+    normalized = _normalize_code_text(context)
+    escaped = re.escape(normalized)
+    if normalized.isascii() and normalized.isalpha():
+        # A bare ASCII word must not match inside a longer word
+        # ("barcode", "encoded", "shipping" for "pin"), but short
+        # inflected suffixes are fine ("codes", Finnish
+        # "vahvistuskoodisi", Swedish "verifieringskoden").
+        if len(normalized) <= 3:
+            suffix = r"(?![A-Za-z])"
+        elif len(normalized) == 4:
+            suffix = r"(?![A-Za-z]{3,})"
+        else:
+            suffix = r"(?![A-Za-z]{4,})"
+        escaped = rf"(?<![A-Za-z]){escaped}{suffix}"
+    return re.compile(escaped, re.IGNORECASE)
+
+
+_CODE_CONTEXT_PATTERNS = tuple(
+    dict.fromkeys(_context_pattern(context) for context in _CODE_CONTEXTS)
+)
+_CODE_WEAK_CONTEXT_PATTERNS = tuple(
+    dict.fromkeys(
+        _context_pattern(context) for context in _CODE_WEAK_CONTEXTS
+    )
 )
 
 
@@ -819,8 +948,24 @@ def _message_body_text(message: Mapping) -> str:
         html,
         flags=re.IGNORECASE | re.DOTALL,
     )
-    text = re.sub(r"<[^>]+>", " ", text)
-    return re.sub(r"\s+", " ", unescape(text)).strip()
+    # Emphasised / heading content (where codes are usually presented)
+    # and block elements become their own lines so a code standing
+    # alone can be recognised even without a known keyword.
+    text = re.sub(
+        r"</?(?:strong|b|h[1-6])\b[^>]*>", "\n", text, flags=re.IGNORECASE
+    )
+    text = re.sub(
+        r"<br\b[^>]*>|</(?:p|div|tr|li|table|section|article|header|footer)\s*>",
+        "\n",
+        text,
+        flags=re.IGNORECASE,
+    )
+    # Inline tags vanish without a space so a code split across spans
+    # (<span>123</span><span>456</span>) rejoins into one token.
+    text = re.sub(r"<[^>]+>", "", text)
+    text = unescape(text)
+    lines = [re.sub(r"[ \t\u00a0]+", " ", line).strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line)
 
 
 def _message_verification_code(message: Mapping) -> str | None:
@@ -862,26 +1007,276 @@ def _latest_verification_code(
     return None, None
 
 
-def _extract_contextual_code(text: str) -> str | None:
-    folded = text.casefold()
-    for context in _CODE_CONTEXTS:
-        start = 0
-        while (context_index := folded.find(context, start)) >= 0:
-            after = text[context_index + len(context) : context_index + len(context) + 40]
-            after = re.sub(r"^[\s:;,#-]*(?:is\s+)?", "", after, flags=re.I)
-            for match in _CODE_PATTERN.finditer(after):
-                if match.group(1).casefold() not in _CODE_STOPWORDS:
-                    return match.group(1)
-            before = text[max(0, context_index - 24) : context_index]
-            matches = [
-                match
-                for match in _CODE_PATTERN.finditer(before)
-                if match.group(1).casefold() not in _CODE_STOPWORDS
-            ]
-            if matches:
-                return matches[-1].group(1)
-            start = context_index + len(context)
+class _CodeCandidate:
+    __slots__ = ("start", "end", "value", "grouped")
+
+    def __init__(self, start: int, end: int, value: str, grouped: bool):
+        self.start = start
+        self.end = end
+        self.value = value
+        self.grouped = grouped
+
+
+def _is_year(value: str) -> bool:
+    return value.isdigit() and len(value) == 4 and 1900 <= int(value) <= 2099
+
+
+_CURRENCY_BEFORE = re.compile(
+    r"(?:[$€£¥₹₽₩¢]|USD|EUR|GBP|JPY|CNY|RMB|HKD|TWD|KRW|INR|руб\.?|元|円|원|₺|R\$)\s*$",
+    re.IGNORECASE,
+)
+_CURRENCY_AFTER = re.compile(
+    r"^\s*(?:[$€£¥₹₽₩¢%]|USD\b|EUR\b|GBP\b|JPY\b|CNY\b|RMB\b|HKD\b|"
+    r"TWD\b|KRW\b|INR\b|руб\b|元|円|원|dollars?\b|euros?\b|yen\b|won\b)",
+    re.IGNORECASE,
+)
+
+
+def _candidate_plausible(
+    text: str, candidate: _CodeCandidate, *, allow_year: bool
+) -> bool:
+    """Reject candidates that are really dates, times, amounts, phones."""
+    value = candidate.value
+    if not 4 <= len(value) <= 8 or not any(c.isdigit() for c in value):
+        return False
+    if value.casefold() in _CODE_STOPWORDS:
+        return False
+    if not allow_year and _is_year(value):
+        return False
+    before = text[max(0, candidate.start - 16) : candidate.start]
+    after = text[candidate.end : candidate.end + 16]
+    # Part of a larger separated number: 2026-12-23, 12/23/2026,
+    # 12:34:56, 1234.56, 1,234,567, phone 138-0013-8000, version 1.2.3.
+    if re.search(r"\d\s*[-/.:,]\s*$", before):
+        return False
+    # Continuation of a space/hyphen grouped number (phone
+    # "138 0013 8000"): a genuine code is not directly preceded by
+    # another digit group.
+    if re.search(r"\d[ -]$", before):
+        return False
+    if re.match(r"\s*[-/.:,]\s*\d", after):
+        return False
+    # International phone prefix glued to the number: +1234567.
+    if before.endswith("+"):
+        return False
+    # Money amounts: $123456, 123456 USD, 1234%.
+    if _CURRENCY_BEFORE.search(before) or _CURRENCY_AFTER.match(after):
+        return False
+    return True
+
+
+def _code_candidates(
+    text: str, start: int, end: int, *, allow_year: bool
+) -> list[_CodeCandidate]:
+    """All plausible codes whose tokens lie inside text[start:end].
+
+    Besides a single 4-8 character token this recognises grouped
+    codes separated by one space or hyphen (123 456, 12-34-56,
+    1 2 3 4 5 6, AB12-CD34) and a single-letter prefix (G-123456,
+    normalised to the digits). Grouped values are returned without
+    separators.
+    """
+    tokens = [
+        (match.start(), match.end(), match.group())
+        for match in _CODE_TOKEN_PATTERN.finditer(text, start, end)
+    ]
+    candidates: list[_CodeCandidate] = []
+
+    def separator(index: int) -> str:
+        return text[tokens[index][1] : tokens[index + 1][0]]
+
+    for index, (tok_start, tok_end, token) in enumerate(tokens):
+        if 4 <= len(token) <= 8 and any(c.isdigit() for c in token):
+            candidate = _CodeCandidate(tok_start, tok_end, token, False)
+            if _candidate_plausible(text, candidate, allow_year=allow_year):
+                candidates.append(candidate)
+        # Grouped sequences starting at this token. The first group
+        # must contain a digit, or be a single-letter prefix
+        # (G-123456); otherwise "in 10" would become the code "in10".
+        if not any(c.isdigit() for c in token) and not (
+            len(token) == 1 and token.isalpha()
+        ):
+            continue
+        groups = [token]
+        total = len(token)
+        cursor = index
+        while cursor + 1 < len(tokens):
+            sep = separator(cursor)
+            if sep not in (" ", "-", " - "):
+                break
+            nxt = tokens[cursor + 1][2]
+            # Every group after the first must contain a digit, so a
+            # following word ("123456 expires") is never swallowed.
+            if len(nxt) > 4 or not any(c.isdigit() for c in nxt):
+                break
+            if total + len(nxt) > 8 and not (
+                len(groups) == 1 and len(groups[0]) == 1
+                and groups[0].isalpha()
+            ):
+                # A longer grouped number (phone, tracking id): the
+                # prefix sequence is not a code either.
+                groups = []
+                break
+            groups.append(nxt)
+            total += len(nxt)
+            cursor += 1
+            if len(groups) < 2:
+                continue
+            prefix_letter = (
+                len(groups[0]) == 1 and groups[0].isalpha()
+                and all(group.isdigit() for group in groups[1:])
+            )
+            value = "".join(groups[1:] if prefix_letter else groups)
+            if not 4 <= len(value) <= 8:
+                continue
+            if not prefix_letter and any(
+                len(group) > 4 for group in groups
+            ):
+                continue
+            if sep == " " and not prefix_letter and len(groups[0]) > 4:
+                # "123456 10" is a code plus something else, not a
+                # spaced code; spaced groups are short (123 456).
+                continue
+            if _is_year(groups[0]) or _is_year(groups[-1]):
+                continue  # date fragment such as 2026-12 or 12-2026
+            # Still extendable by another digit group: this is the
+            # head of a longer grouped number, not a complete code.
+            if cursor + 1 < len(tokens) and separator(cursor) in (
+                " ", "-", " - ",
+            ) and any(c.isdigit() for c in tokens[cursor + 1][2]) \
+                    and len(tokens[cursor + 1][2]) <= 4 \
+                    and total + len(tokens[cursor + 1][2]) > 8:
+                continue
+            candidate = _CodeCandidate(
+                tok_start, tokens[cursor][1], value, True
+            )
+            if _candidate_plausible(text, candidate, allow_year=allow_year):
+                candidates.append(candidate)
+    return candidates
+
+
+def _candidate_score(
+    text: str,
+    candidate: _CodeCandidate,
+    *,
+    distance: int,
+    between: str,
+) -> float:
+    score = float(distance)
+    if len(candidate.value) == 6:
+        score -= 15
+    elif len(candidate.value) in (5, 7, 8):
+        score -= 5
+    if candidate.grouped:
+        score -= 5
+    if _is_year(candidate.value):
+        score += 80
+    # A sentence boundary between keyword and number usually means
+    # the number belongs to the next statement (order number, date).
+    if re.search(r"[.!?。！？]\s", between):
+        score += 40
+    # "code: 123456" / "code is 123456" / "验证码为123456" shapes.
+    lead = text[max(0, candidate.start - 14) : candidate.start]
+    if re.search(r"(?:[:：=]|is|为|為|は|는|은|es|est|ist|é)\s*$", lead, re.I):
+        score -= 20
+    return score
+
+
+def _contextual_code(
+    text: str, patterns, *, allow_year: bool
+) -> str | None:
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            after_end = min(len(text), match.end() + 100)
+            blank = text.find("\n\n", match.end(), after_end)
+            if blank >= 0:
+                after_end = blank
+            best: tuple[float, _CodeCandidate] | None = None
+            for candidate in _code_candidates(
+                text, match.end(), after_end, allow_year=allow_year
+            ):
+                score = _candidate_score(
+                    text,
+                    candidate,
+                    distance=candidate.start - match.end(),
+                    between=text[match.end() : candidate.start],
+                )
+                if best is None or score < best[0]:
+                    best = (score, candidate)
+            before_start = max(0, match.start() - 48)
+            for candidate in _code_candidates(
+                text, before_start, match.start(), allow_year=allow_year
+            ):
+                if candidate.end > match.start():
+                    continue
+                score = _candidate_score(
+                    text,
+                    candidate,
+                    distance=match.start() - candidate.end,
+                    between=text[candidate.end : match.start()],
+                )
+                if best is None or score < best[0]:
+                    best = (score, candidate)
+            if best is not None:
+                return best[1].value
     return None
+
+
+def _standalone_code(text: str) -> str | None:
+    """A prominent code with no recognisable keyword around it.
+
+    Accepts a bracketed code ([123456], 【123456】), a code alone on
+    its own line (the usual HTML presentation, preserved by
+    _message_body_text), or a code opening the subject followed by a
+    separator ("123456 - sign in"). A bare number buried in a
+    sentence ("Receipt 654321") is not accepted.
+    """
+    for match in re.finditer(
+        r"[\[【(（「『]\s*([A-Za-z0-9]{4,8}|[A-Za-z0-9]{1,4}"
+        r"(?:[ -][A-Za-z0-9]{1,4}){1,7})\s*[\]】)）」』]",
+        text,
+    ):
+        parts = re.split(r"[ -]", match.group(1))
+        if len(parts) > 1 and (_is_year(parts[0]) or _is_year(parts[-1])):
+            continue  # bracketed date, e.g. [2026-12-23]
+        value = "".join(parts)
+        candidate = _CodeCandidate(match.start(1), match.end(1), value, True)
+        if _candidate_plausible(text, candidate, allow_year=False):
+            return value
+    lines = [line.strip() for line in text.splitlines()]
+    for line in lines:
+        stripped = line.strip(" \t.:：。!！|·-–—")
+        for candidate in _code_candidates(
+            stripped, 0, len(stripped), allow_year=False
+        ):
+            if candidate.start == 0 and candidate.end == len(stripped):
+                return candidate.value
+    if lines:
+        subject = lines[0]
+        for candidate in _code_candidates(
+            subject, 0, len(subject), allow_year=False
+        ):
+            if candidate.start != 0:
+                continue
+            rest = subject[candidate.end :]
+            if re.match(r"\s*[-–—:|·]\s*\S", rest):
+                return candidate.value
+    return None
+
+
+def _extract_contextual_code(text: str) -> str | None:
+    normalized = _normalize_code_text(text)
+    code = _contextual_code(
+        normalized, _CODE_CONTEXT_PATTERNS, allow_year=True
+    )
+    if code is not None:
+        return code
+    code = _contextual_code(
+        normalized, _CODE_WEAK_CONTEXT_PATTERNS, allow_year=False
+    )
+    if code is not None:
+        return code
+    return _standalone_code(normalized)
 
 
 def _is_openai_sender(sender: str) -> bool:

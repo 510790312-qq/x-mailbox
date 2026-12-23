@@ -165,7 +165,7 @@ test("refresh-mail action updates the code column and code click copies it", asy
     expect(document.querySelector('[data-action="copy-code"]')?.textContent)
       .toBe("482913");
     expect(document.querySelector(".verification-code-time")?.textContent)
-      .toMatch(/收到：2026-12-17 \d{2}:38:00/);
+      .toMatch(/^收到：\d{2}:38:00$/);
   });
 
   document.querySelector('[data-action="copy-code"]').click();
@@ -700,4 +700,53 @@ test("invalid login credentials remain a local form error", async () => {
   );
   expect(api.abortAll).not.toHaveBeenCalled();
   expect(document.querySelector("#login-view").hidden).toBe(false);
+});
+
+
+function pointerEvent(type) {
+  const event = new Event(type, { bubbles: true });
+  event.clientX = 10;
+  event.clientY = 10;
+  return event;
+}
+
+
+test("refresh tap after a long-press bound toggle is not swallowed", async () => {
+  const api = await loadPage();
+
+  // Long-press the email: bound toggles after ~500ms.
+  document.querySelector('[data-action="mail"]')
+    .dispatchEvent(pointerEvent("pointerdown"));
+  await vi.waitFor(() => {
+    expect(api.patch).toHaveBeenCalledWith("/svc/accounts/7", { bound: true });
+  }, { timeout: 2000 });
+  // Finger lifts off the row, so no click reaches the rows and the
+  // long-press suppression must not eat the next tap instead.
+  document.dispatchEvent(pointerEvent("pointerup"));
+
+  document.querySelector('[data-action="refresh-mail"]').click();
+  await vi.waitFor(() => {
+    expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {});
+  });
+});
+
+
+test("re-render during a press does not replace the pressed refresh button", async () => {
+  const api = await loadPage();
+  const refresh = document.querySelector('[data-action="refresh-mail"]');
+
+  refresh.dispatchEvent(pointerEvent("pointerdown"));
+  // A render triggered mid-press (as happens constantly during
+  // 一键刷新邮件) must be deferred, not swap the button under the
+  // finger and lose its click.
+  const checkbox = document.querySelector(".account-select");
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(document.querySelector('[data-action="refresh-mail"]')).toBe(refresh);
+
+  document.dispatchEvent(pointerEvent("pointerup"));
+  refresh.click();
+  await vi.waitFor(() => {
+    expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {});
+  });
 });

@@ -51,17 +51,26 @@ test("credentials never appear in URL construction", async () => {
 });
 
 
-test("verification code column fits received time on one line", async () => {
+test("email column wider, code column fits time-only on one line", async () => {
   const css = await fs.readFile(path.join(STATIC_ROOT, "styles.css"), "utf8");
-  const tail = css.slice(css.indexOf("1.6.17: 验证码栏自适应"));
-  expect(tail).toMatch(/\.account-code\s*\{[^}]*width:\s*auto\s*!important/);
-  expect(tail).toMatch(/\.account-code\s*\{[^}]*min-width:\s*138px\s*!important/);
+  const tail = css.slice(css.indexOf("2026-12-23: 邮箱栏宽一些"));
+  // 邮箱栏宽一些: wider than the 1.6.16 narrowing (34vw/30vw, 180/150px)
   expect(tail).toMatch(
-    /body\.has-bottom-nav \.account-code\s*\{[^}]*min-width:\s*132px\s*!important/,
+    /body\.has-bottom-nav \.account-email \{[^}]*width: 46vw !important/,
   );
+  expect(tail).toMatch(
+    /body\.has-bottom-nav \.account-email-link \{ max-width: 40vw !important; \}/,
+  );
+  expect(tail).toMatch(/\.account-email-link \{ max-width: 262px !important; \}/);
+  // 验证码栏自适应: shrink-to-fit, time (HH:mm:ss, no date) one line
+  expect(tail).toMatch(/\.account-code\s*\{[^}]*width:\s*1%\s*!important/);
+  expect(tail).toMatch(/\.account-code\s*\{[^}]*min-width:\s*0\s*!important/);
   expect(tail).toMatch(
     /\.verification-code-time\s*\{[^}]*white-space:\s*nowrap\s*!important/,
   );
-  // 邮箱栏 stays narrow (1.6.16 rule retained)
-  expect(css).toMatch(/body\.has-bottom-nav \.account-email-link \{ max-width: 30vw !important; \}/);
+  expect(tail).toMatch(
+    /\.verification-code-time\s*\{[^}]*user-select:\s*none/,
+  );
+  // 操作栏按钮: reliable taps
+  expect(tail).toMatch(/\.account-actions \.table-action\s*\{[^}]*touch-action:\s*manipulation/);
 });

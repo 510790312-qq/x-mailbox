@@ -1323,3 +1323,50 @@ body.has-bottom-nav .account-code {
   white-space: nowrap !important;
   overflow: visible !important;
 }
+
+/* 2026-12-23: 邮箱栏宽一些 (was narrowed in 1.6.16 to 34vw/30vw on
+   Android, 180px/150px elsewhere); 验证码栏自适应只显示收到时间
+   HH:mm:ss (no date), so it shrink-to-fits its content instead of
+   reserving 132-138px for a full date-time. */
+.account-email { width: 320px !important; max-width: 320px !important; }
+.account-email-link { max-width: 262px !important; }
+body.has-bottom-nav .account-email {
+  width: 46vw !important;
+  max-width: 46vw !important;
+}
+body.has-bottom-nav .account-email-link { max-width: 40vw !important; }
+.account-code {
+  width: 1% !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+body.has-bottom-nav .account-code {
+  width: 1% !important;
+  min-width: 0 !important;
+}
+.verification-code { white-space: nowrap !important; }
+.verification-code-time {
+  white-space: nowrap !important;
+  overflow: visible !important;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 2026-12-23: 操作栏按钮点按可靠 — bigger touch target, no double-tap
+   zoom delay, and no hover lift on touch screens (the button used to
+   shift 1px under the finger on tap). */
+.account-actions .table-action {
+  min-height: 36px;
+  padding-inline: 12px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body.has-bottom-nav .account-actions .table-action { padding-inline: 8px; }
+.account-email-link, .verification-code, .copy-email-button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  .table-action:hover:not(:disabled) { transform: none; }
+}

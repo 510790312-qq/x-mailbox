@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-22d",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-24/x-mailbox-windows-setup-v39.exe",
-    "notes": "验证码栏自适应宽度，底下收到时间完整单行显示、不换行；邮箱栏保持窄。",
-    "size": 13319254,
-    "sha256": "82baaf97ef9b735ef7da02396bf63a893f207df58855d48deb2d9b522b1d3206"
+    "version": "2026-12-23a",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-25/x-mailbox-windows-setup-v40.exe",
+    "notes": "导航栏水滴完整显示；邮箱栏加宽；验证码只显示收到时间；多国验证码识别加强；刷新邮件点击修复。",
+    "size": 13322511,
+    "sha256": "65bf2524a45ff4b0f6e6036e6e7b9e9a614c6748eaac64c77ae55fac7de759c9"
   },
   "android": {
-    "version": "1.6.17",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-24/x-mailbox-android-1.6.17.apk",
-    "notes": "验证码栏自适应宽度，底下收到时间完整单行显示、不换行；邮箱栏保持窄。",
+    "version": "1.6.18",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-25/x-mailbox-android-1.6.18.apk",
+    "notes": "导航栏水滴完整显示；邮箱栏加宽；验证码只显示收到时间；多国验证码识别加强；刷新邮件点击修复。",
     "size": 47777225,
-    "sha256": "cec7fa9f3f49c0d34263da1744c550fe47df74aa75b026560fabe4826d27949d"
+    "sha256": "49e46c0c3dc3e3f9ae4056b8b41b535a558d1c3d85651253146ad0bf28e55241"
   }
 }

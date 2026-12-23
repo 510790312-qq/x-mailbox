@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -221,26 +221,44 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
             // Larger drawing area for the bar: the selected capsule
-            // magnifies to 78/56 = 1.39x on press, overflowing the
-            // component's own 64dp bounds on all four sides, where
-            // ancestor layers clipped it. The wrapper gives it a
-            // 128dp-tall, full-width, clip=false stage and the bar
-            // itself carries 24dp padding inside its graphics layer,
-            // so the magnified capsule draws complete. MicMask glass
+            // (56dp tall) magnifies to 78/56 = 1.39x on press, and
+            // the drag-velocity factors in the component push it to
+            // ~1.74x wide / ~1.67x tall (~125x94dp), overflowing the
+            // component's own 64dp bounds by up to ~15dp top/bottom
+            // and ~27dp at the edge tabs.
+            //
+            // 1.6.16/1.6.17 still clipped it: the stage was
+            // height(128.dp) THEN navigationBarsPadding(), so the
+            // nav-bar inset was subtracted from inside the 128dp.
+            // The bar needs 24+64+24 = 112dp, so any inset over
+            // 16dp coerced the component below its 64dp design
+            // height (56dp at a 24dp inset, 32dp at 48dp), squashing
+            // the bar and flattening the pressed droplet.
+            //
+            // Fix, host layer only: navigationBarsPadding() goes
+            // OUTSIDE the stage height so the inset adds below the
+            // stage instead of eating it, the stage is a
+            // requiredHeight(192.dp) that can never be coerced
+            // shorter, and the bar carries enough padding (48 top /
+            // 32 sides / 24 bottom) that even the worst-case
+            // velocity-magnified droplet stays inside the bar's own
+            // measured bounds on all four sides. Bottom padding and
+            // bottom alignment are unchanged, so the bar sits at
+            // exactly the same height as before. MicMask glass
             // files unchanged.
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(128.dp)
                     .navigationBarsPadding()
+                    .requiredHeight(192.dp)
                     .graphicsLayer { clip = false },
                 contentAlignment = Alignment.BottomCenter,
             ) {
             FloatingBottomBar(
                 modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 24.dp, bottom = 24.dp)
+                    .padding(horizontal = 32.dp)
+                    .padding(top = 48.dp, bottom = 24.dp)
                     .graphicsLayer {
                         clip = false
                         // Floor at 0.8: this alpha applies to the

@@ -8,7 +8,7 @@ PY_VERSION="${PY_VERSION:-3.12.10}"
 BUILD_DIR="${BUILD_DIR:-$HOME/workspace/xiaopingguo-windows-build}"
 PKG_NAME="x-mailbox-windows"
 PKG_DIR="$BUILD_DIR/$PKG_NAME"
-OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v39.zip}"
+OUT_ZIP="${OUT_ZIP:-$HOME/workspace/your_files/$PKG_NAME-nopassword-v40.zip}"
 
 mkdir -p "$BUILD_DIR" "$(dirname "$OUT_ZIP")"
 cd "$BUILD_DIR"

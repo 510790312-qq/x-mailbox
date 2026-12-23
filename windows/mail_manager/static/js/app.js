@@ -462,6 +462,16 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   let verifyRequestVersion = 0;
   const refreshingIds = new Set();
   let refreshAllRunning = false;
+  // While a finger/mouse is down on the account rows, re-rendering
+  // would replace the very button being pressed and the browser
+  // then never delivers its click ("刷新邮件有时候点击不能刷新",
+  // especially during 一键刷新 when rows re-render constantly).
+  // Renders requested mid-press are deferred until just after the
+  // press ends and its click has been dispatched.
+  let rowsPointerActive = false;
+  let renderPending = false;
+  let renderFlushTimer = null;
+  let rowsPointerWatchdog = null;
   let boundOnly = false;
   let invalidOnly = false;
   let providerFilter = "";
@@ -564,6 +574,15 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   }
 
   function renderAccounts() {
+    if (rowsPointerActive) {
+      renderPending = true;
+      return;
+    }
+    renderAccountsNow();
+  }
+
+  function renderAccountsNow() {
+    renderPending = false;
     const accounts = state.accounts;
     const filtered = filteredAccounts();
     const pagination = paginate(filtered, page, pageSize);
@@ -1111,6 +1130,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
 
   async function refreshOneMail(account) {
     const expectedEpoch = authEpoch;
+    if (refreshingIds.has(account.id)) {
+      // Never a silent no-op: the tap did register.
+      setStatus(status, `${account.email} 正在刷新中，请稍候…`);
+      return;
+    }
     setStatus(status, `正在刷新 ${account.email} 的邮件…`);
     try {
       const result = await performRefreshMail(account.id, expectedEpoch);
@@ -1315,17 +1339,60 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     renderAccounts();
   });
 
+  // Track presses on the rows so renderAccounts() can defer DOM
+  // replacement until the press (and its click) has completed.
+  rows.addEventListener("pointerdown", () => {
+    rowsPointerActive = true;
+    clearTimeout(renderFlushTimer);
+    clearTimeout(rowsPointerWatchdog);
+    // Safety net: a lost pointerup must not freeze rendering.
+    rowsPointerWatchdog = setTimeout(() => {
+      rowsPointerActive = false;
+      if (renderPending) {
+        renderAccountsNow();
+      }
+    }, 5000);
+  });
+  for (const type of ["pointerup", "pointercancel"]) {
+    // On the document, not just the rows: the finger may slide off
+    // the row before lifting.
+    doc.addEventListener(type, () => {
+      if (!rowsPointerActive) {
+        return;
+      }
+      rowsPointerActive = false;
+      clearTimeout(rowsPointerWatchdog);
+      if (renderPending) {
+        // Flush after the click that follows pointerup has been
+        // dispatched to the (still connected) pressed button.
+        clearTimeout(renderFlushTimer);
+        renderFlushTimer = setTimeout(() => {
+          if (renderPending && !rowsPointerActive) {
+            renderAccountsNow();
+          }
+        }, 60);
+      }
+    });
+  }
+
   // Long-press an email (~0.5s) toggles bound; short press opens mail.
+  // The click that follows a fired long-press must be swallowed, but
+  // only that click: previously a bare boolean stayed set whenever
+  // the release produced no click on the rows (finger slid off,
+  // scroll cancelled the press, rows re-rendered under the finger),
+  // and the next tap anywhere in the list — e.g. 刷新邮件 — was
+  // silently eaten instead.
   let longPressTimer = null;
-  let longPressFired = false;
+  let longPressFiredFor = null;
+  let longPressStart = null;
   rows.addEventListener("pointerdown", (event) => {
     const button = event.target.closest('button[data-action="mail"]');
     if (!button) return;
-    longPressFired = false;
     const id = Number(button.dataset.accountId);
+    longPressStart = { x: event.clientX || 0, y: event.clientY || 0 };
     clearTimeout(longPressTimer);
     longPressTimer = setTimeout(async () => {
-      longPressFired = true;
+      longPressFiredFor = { id, at: Date.now() };
       const account = accountById(state, id);
       if (!account) return;
       await run(
@@ -1335,8 +1402,24 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       renderAccounts();
     }, 500);
   });
+  rows.addEventListener("pointermove", (event) => {
+    // Scrolling the list is not a long-press.
+    if (
+      longPressStart
+      && Math.hypot(
+        (event.clientX || 0) - longPressStart.x,
+        (event.clientY || 0) - longPressStart.y,
+      ) > 12
+    ) {
+      clearTimeout(longPressTimer);
+      longPressStart = null;
+    }
+  });
   for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
-    rows.addEventListener(type, () => clearTimeout(longPressTimer));
+    rows.addEventListener(type, () => {
+      clearTimeout(longPressTimer);
+      longPressStart = null;
+    });
   }
   rows.addEventListener("contextmenu", (event) => {
     if (event.target.closest('button[data-action="mail"]')) {
@@ -1345,11 +1428,21 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
 
   rows.addEventListener("click", async (event) => {
-    if (longPressFired) {
-      longPressFired = false;
-      return;
-    }
     const button = event.target.closest("button[data-action]");
+    if (longPressFiredFor) {
+      const fired = longPressFiredFor;
+      longPressFiredFor = null;
+      // Swallow only the release-click of that same email button,
+      // and only if it arrives promptly; any other button (刷新邮件
+      // included) always works.
+      if (
+        button?.dataset.action === "mail"
+        && Number(button.dataset.accountId) === fired.id
+        && Date.now() - fired.at < 1500
+      ) {
+        return;
+      }
+    }
     if (!button) {
       return;
     }

@@ -678,6 +678,121 @@ def test_code_extraction_requires_a_digit_and_supports_bounded_context(text, exp
     assert _extract_contextual_code(text) == expected
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # Multilingual keywords (2026-12-23: some countries' codes
+        # were in the mail but never shown).
+        ("認証コードは 123456 です。有効期限は10分です", "123456"),
+        ("確認コード：123456", "123456"),
+        ("인증번호는 123456입니다", "123456"),
+        ("인증 코드 123456을 입력하세요", "123456"),
+        ("Tu código de verificación es 123456", "123456"),
+        ("Tu codigo de verificacion es 123456", "123456"),
+        ("O seu código de verificação é 123456", "123456"),
+        ("Ihr Bestätigungscode lautet 123456", "123456"),
+        ("Votre code de vérification est 123456", "123456"),
+        ("Il tuo codice di verifica è 123456", "123456"),
+        ("Je verificatiecode is 123456", "123456"),
+        ("Ваш код подтверждения: 123456", "123456"),
+        ("Ваш код підтвердження: 123456", "123456"),
+        ("رمز التحقق الخاص بك هو 123456", "123456"),
+        ("کد تأیید شما 123456 است", "123456"),
+        ("הקוד לאימות הוא 123456", "123456"),
+        ("आपका सत्यापन कोड 123456 है", "123456"),
+        ("รหัสยืนยันของคุณคือ 123456", "123456"),
+        ("Mã xác minh của bạn là 123456", "123456"),
+        ("Kode verifikasi Anda adalah 123456", "123456"),
+        ("Doğrulama kodunuz: 123456", "123456"),
+        ("Kodunuz: 123456", "123456"),
+        ("Kod weryfikacyjny: 123456", "123456"),
+        ("Ověřovací kód: 123456", "123456"),
+        ("Ellenőrző kód: 123456", "123456"),
+        ("Codul de verificare este 123456", "123456"),
+        ("Ο κωδικός επαλήθευσης είναι 123456", "123456"),
+        ("Din verifieringskod är 123456", "123456"),
+        ("Vahvistuskoodisi on 123456", "123456"),
+        ("驗證碼：123456", "123456"),
+        # Non-ASCII digits are normalised.
+        ("验证码：１２３４５６", "123456"),
+        ("رمز التحقق هو ١٢٣٤٥٦", "123456"),
+        ("आपका सत्यापन कोड १२३४५६ है", "123456"),
+        ("کد تأیید شما ۱۲۳۴۵۶ است", "123456"),
+        # Grouped codes with spaces / hyphens are normalised.
+        ("Your code is 123 456", "123456"),
+        ("Your code is 123-456", "123456"),
+        ("Your code is 12 34 56", "123456"),
+        ("Your code is 1 2 3 4 5 6", "123456"),
+        ("Il tuo codice di verifica è AB12-CD34", "AB12CD34"),
+        ("G-123456 is your Google verification code", "123456"),
+        ("123 456", "123456"),
+        # Code before the keyword, and prominent standalone codes.
+        ("123456 is your verification code. Order 987654 shipped", "123456"),
+        ("[123456] Welcome back", "123456"),
+        ("【123456】欢迎使用", "123456"),
+        ("123456 - sign in to continue", "123456"),
+        ("Sign in\n123456\nDo not share it", "123456"),
+        ("Your verification code:\n\n123456", "123456"),
+        # A year mentioned before the real code does not win.
+        ("Verification code expires in 2026. Enter 654321", "654321"),
+        ("PIN: 1234", "1234"),
+    ],
+)
+def test_code_extraction_multilingual_and_grouped(text, expected):
+    from mail_manager.mail import _extract_contextual_code
+
+    assert _extract_contextual_code(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Dates, times, amounts, phones, order numbers: no code.
+        "Receipt 654321\nOrder shipped",
+        "Your order 123456 has shipped on 2026-12-23",
+        "Meeting on 2026-12-23 at 12:34:56",
+        "Amount due: 1234.56 USD by 2026",
+        "Total: $123456",
+        "Call us at 138 0013 8000 for help",
+        "Call +12345678901 for help",
+        "Your tracking number is 1234-5678-9012",
+        "[2026-12-23] Holiday notice",
+        "barcode 123456 on the package",
+        "Version 1.2345 released in 2026",
+    ],
+)
+def test_code_extraction_avoids_false_positives(text):
+    from mail_manager.mail import _extract_contextual_code
+
+    assert _extract_contextual_code(text) is None
+
+
+def test_code_extraction_from_html_presentation():
+    from mail_manager.mail import _message_verification_code
+
+    # Code emphasised on its own, unknown-language surroundings.
+    assert _message_verification_code({
+        "subject": "お知らせ",
+        "bodyPreview": "",
+        "html": "<p>次の番号を入力してください</p>"
+                "<p><strong>731905</strong></p>",
+    }) == "731905"
+    # Code split across inline spans rejoins.
+    assert _message_verification_code({
+        "subject": "Hello",
+        "bodyPreview": "",
+        "html": "<p>Your code is <span>123</span><span>456</span></p>",
+    }) == "123456"
+    # Digits each in their own element, keyword present.
+    assert _message_verification_code({
+        "subject": "Hello",
+        "bodyPreview": "",
+        "html": "<p>認証コード</p><div><span>1</span> <span>2</span> "
+                "<span>3</span> <span>4</span> <span>5</span> "
+                "<span>6</span></div>",
+    }) == "123456"
+
+
 def test_missing_accounts_do_not_accumulate_coordinator_locks():
     repository = FakeMailRepository()
     coordinator = TokenCoordinator(

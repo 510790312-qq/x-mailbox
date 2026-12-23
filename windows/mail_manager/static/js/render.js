@@ -33,17 +33,20 @@ function statusBadge(enabled, positiveText, negativeText) {
 }
 
 
-export function formatDateTime(value) {
+// Received time only (HH:mm:ss), never the date: the code column
+// sizes to its content and the date made it needlessly wide.
+export function formatTimeOnly(value) {
   if (!value) {
     return null;
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return String(value);
+    const match = String(value).match(/\b(\d{2}):(\d{2}):(\d{2})\b/);
+    return match ? `${match[1]}:${match[2]}:${match[3]}` : null;
   }
   const pad = (part) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-    + ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+    + `:${pad(date.getSeconds())}`;
 }
 
 
@@ -104,11 +107,11 @@ export function renderAccountRow(
       `复制 ${String(account.email || "")} 的验证码 ${account.verificationCode}`,
     );
     codeCell.append(codeButton);
-    const receivedAt = formatDateTime(account.verificationCodeReceivedAt);
+    const receivedAt = formatTimeOnly(account.verificationCodeReceivedAt);
     const time = element(
       "div",
       "verification-code-time",
-      receivedAt ? `收到：${receivedAt}` : "收到时间未知，刷新后显示",
+      receivedAt ? `收到：${receivedAt}` : "收到：--:--:--",
     );
     time.title = "验证码收到时间，不可复制";
     codeCell.append(time);

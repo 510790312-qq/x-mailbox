@@ -3,6 +3,7 @@
 import { beforeEach, expect, test } from "vitest";
 
 import {
+  formatTimeOnly,
   renderAccountRow,
   renderMailDetail,
   renderMailList,
@@ -61,7 +62,9 @@ test("account row shows copyable code and refresh action without refresh-time co
     .toBe("482913");
   const codeTime = cells[4].querySelector(".verification-code-time");
   expect(codeTime?.tagName).toBe("DIV");
-  expect(codeTime?.textContent).toMatch(/收到：2026-12-17 \d{2}:38:00/);
+  // Time only, no date (2026-12-23); not inside the copy button.
+  expect(codeTime?.textContent).toMatch(/^收到：\d{2}:38:00$/);
+  expect(codeTime?.textContent).not.toContain("2026");
   expect(codeTime?.closest("button")).toBeNull();
   expect(cells[5].querySelector('[data-action="refresh-mail"]')?.textContent)
     .toBe("刷新邮件");
@@ -106,3 +109,12 @@ test("plain-text mail body is assigned through textContent", () => {
   expect(detail.textContent).toContain("<script>alert(1)</script>");
 });
 
+
+
+test("formatTimeOnly shows HH:mm:ss and never a date", () => {
+  expect(formatTimeOnly("2026-12-17T01:38:05Z")).toMatch(/^\d{2}:38:05$/);
+  expect(formatTimeOnly("2026-12-17 01:38:05")).toBe("01:38:05");
+  expect(formatTimeOnly("not a date")).toBeNull();
+  expect(formatTimeOnly(null)).toBeNull();
+  expect(formatTimeOnly("")).toBeNull();
+});
