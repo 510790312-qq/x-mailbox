@@ -16,21 +16,20 @@ DEFAULT_MANIFEST_URL = (
     "https://raw.githubusercontent.com/510790312-qq/x-mailbox/main/version.json"
 )
 
-# raw.githubusercontent.com is slow or blocked on some networks (freddy hit
-# "request timed out"), and the jsDelivr/statically CDN mirrors cache the
-# branch file for hours/days, so a stale mirror as first success hid new
-# releases ("检查更新，识别不到新版本"). The GitHub API and githack serve
-# the current file (max-age=60), so they go first; the caching mirrors are
-# only fallbacks and, when used, all are queried and the newest manifest
-# wins so one stale mirror cannot mask a newer one.
-FRESH_MANIFEST_URLS = (
+# No single source is authoritative: raw.githubusercontent.com is slow or
+# blocked on some networks (freddy hit "request timed out"), the
+# jsDelivr/statically CDN mirrors cache the branch file for hours/days, and
+# githack served a days-stale manifest on 2026-12-23 while the GitHub API,
+# raw and jsDelivr were current -- first-success on githack hid 1.6.20 from
+# a 1.6.19 install ("后台检测不到这个版本"). So every source is queried
+# concurrently and the newest manifest wins; one stale or unreachable
+# source can neither mask nor block a newer one.
+MANIFEST_URLS = (
     "https://api.github.com/repos/510790312-qq/x-mailbox/contents/version.json?ref=main",
-    "https://raw.githack.com/510790312-qq/x-mailbox/main/version.json",
-)
-MANIFEST_URLS = FRESH_MANIFEST_URLS + (
+    DEFAULT_MANIFEST_URL,
     "https://cdn.jsdelivr.net/gh/510790312-qq/x-mailbox@main/version.json",
     "https://cdn.statically.io/gh/510790312-qq/x-mailbox/main/version.json",
-    DEFAULT_MANIFEST_URL,
+    "https://raw.githack.com/510790312-qq/x-mailbox/main/version.json",
 )
 
 blueprint = Blueprint("update_check", __name__)
@@ -83,10 +82,11 @@ def _manifest_rank(manifest: dict) -> tuple:
 
 
 def fetch_manifest(url: str | None = None) -> dict:
-    # An explicit override (env var / tests) is tried alone. Otherwise the
-    # fresh sources are authoritative: first success returns immediately.
-    # If both are unreachable, query every caching mirror and return the
-    # newest manifest, so a stale cached copy cannot hide an update.
+    # An explicit override (env var / tests) is tried alone. Otherwise all
+    # sources are queried concurrently (per-source 6s timeout in _fetch_one,
+    # so the whole check stays ~6-8s) and the newest manifest wins. Never
+    # first-success: a stale source answering quickly must not hide a newer
+    # manifest from another source.
     if url and url != DEFAULT_MANIFEST_URL:
         try:
             return _fetch_one(url)
@@ -94,21 +94,21 @@ def fetch_manifest(url: str | None = None) -> dict:
             raise UpdateCheckFailed(
                 "检测更新失败：无法连接更新服务器，请检查网络后重试"
             ) from error
-    last_error = None
-    for candidate in FRESH_MANIFEST_URLS:
-        try:
-            return _fetch_one(candidate)
-        except Exception as error:  # network, HTTP, or bad JSON
-            last_error = error
+    from concurrent.futures import ThreadPoolExecutor
+
     best = None
-    for candidate in MANIFEST_URLS[len(FRESH_MANIFEST_URLS):]:
-        try:
-            manifest = _fetch_one(candidate)
-        except Exception as error:
-            last_error = error
-            continue
-        if best is None or _manifest_rank(manifest) > _manifest_rank(best):
-            best = manifest
+    last_error = None
+    with ThreadPoolExecutor(max_workers=len(MANIFEST_URLS)) as pool:
+        futures = [pool.submit(_fetch_one, candidate)
+                   for candidate in MANIFEST_URLS]
+        for future in futures:
+            try:
+                manifest = future.result()
+            except Exception as error:  # network, HTTP, or bad JSON
+                last_error = error
+                continue
+            if best is None or _manifest_rank(manifest) > _manifest_rank(best):
+                best = manifest
     if best is not None:
         return best
     raise UpdateCheckFailed(

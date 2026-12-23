@@ -5,7 +5,9 @@ import androidx.compose.ui.platform.ComposeView;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -16,6 +18,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -40,6 +43,7 @@ import java.io.File;
 public class MainActivity extends ComponentActivity {
 
     private WebView webView;
+    private PermissionRequest pendingCameraRequest;
     private static volatile int serverPort = -1;
     private static volatile String serverError = null;
 
@@ -146,7 +150,33 @@ public class MainActivity extends ComponentActivity {
                 return false;
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                // Only camera (video capture) for 2FA QR scanning; the
+                // runtime CAMERA permission is requested here, i.e. only
+                // after the user taps 扫描添加, never at startup.
+                boolean wantsVideo = false;
+                for (String resource : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                        wantsVideo = true;
+                    }
+                }
+                if (!wantsVideo) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.CAMERA)
+                        == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[]{
+                            PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    pendingCameraRequest = request;
+                    requestPermissions(
+                            new String[]{Manifest.permission.CAMERA}, 2001);
+                }
+            }
+        });
         webView.addJavascriptInterface(new ClipboardBridge(), "AndroidClipboard");
         webView.addJavascriptInterface(new UpdateBridge(), "AndroidUpdate");
         webView.addJavascriptInterface(new NavBridge(), "AndroidNav");
@@ -239,5 +269,21 @@ public class MainActivity extends ComponentActivity {
             webView = null;
         }
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2001 && pendingCameraRequest != null) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                pendingCameraRequest.grant(new String[]{
+                        PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else {
+                pendingCameraRequest.deny();
+            }
+            pendingCameraRequest = null;
+        }
     }
 }

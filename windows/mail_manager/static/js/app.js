@@ -353,6 +353,19 @@ export function filterAccounts(accounts, {
   ));
 }
 
+export function filterTwofaEntries(entries, query = "") {
+  const needle = String(query || "").trim().toLocaleLowerCase();
+  if (!needle) return entries;
+  return entries.filter((entry) => (
+    String(entry.account || "").toLocaleLowerCase().includes(needle)
+    || String(entry.issuer || "").toLocaleLowerCase().includes(needle)
+  ));
+}
+
+export function isOtpauthText(text) {
+  return /^otpauth:\/\/totp\//i.test(String(text || "").trim());
+}
+
 export function isAndroidApp() {
   return typeof globalThis.AndroidClipboard?.copy === "function";
 }
@@ -514,6 +527,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   const bottomNav = doc.querySelector("#bottom-nav");
   const bottomNavItems = [...doc.querySelectorAll("[data-nav]")];
   const settingsView = doc.querySelector("#settings-view");
+  const twofaView = doc.querySelector("#twofa-view");
+  const twofaList = doc.querySelector("#twofa-list");
+  const twofaEmpty = doc.querySelector("#twofa-empty");
+  const twofaSearch = doc.querySelector("#twofa-search");
+  const twofaImportText = doc.querySelector("#twofa-import-text");
   const workspace = doc.querySelector(".workspace");
   const mailDialog = doc.querySelector("#mail-dialog");
   const mailList = doc.querySelector("#mail-list");
@@ -889,6 +907,257 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
   applyUiSettings();
 
+
+  // --- 2FA module: independent from mailbox accounts ---
+  let twofaEntries = [];
+  let twofaFetchedAt = 0;
+  let twofaTimer = null;
+
+  function renderTwofa() {
+    if (!twofaList) return;
+    const visible = filterTwofaEntries(twofaEntries, twofaSearch?.value);
+    twofaList.replaceChildren();
+    if (twofaEmpty) twofaEmpty.hidden = visible.length > 0;
+    for (const entry of visible) {
+      const row = doc.createElement("div");
+      row.className = "twofa-row";
+      const account = doc.createElement("span");
+      account.className = "twofa-account";
+      account.textContent = entry.account;
+      if (entry.issuer) {
+        const issuer = doc.createElement("span");
+        issuer.className = "twofa-issuer";
+        issuer.textContent = entry.issuer;
+        account.append(issuer);
+      }
+      const code = doc.createElement("button");
+      code.type = "button";
+      code.className = "twofa-code";
+      code.dataset.twofaCode = entry.code || "";
+      code.textContent = entry.code || "------";
+      code.title = "点击复制动态验证码";
+      code.addEventListener("click", async () => {
+        if (!entry.code) return;
+        try {
+          await copyText(entry.code);
+          setStatus(status, `2FA 验证码已复制：${entry.account}`, "success");
+        } catch {
+          setStatus(status, "复制失败，请手动复制验证码", "error");
+        }
+      });
+      const remaining = doc.createElement("span");
+      remaining.className = "twofa-remaining";
+      remaining.dataset.twofaRemaining = String(entry.id);
+      remaining.textContent = `${entry.remaining} 秒`;
+      const remove = doc.createElement("button");
+      remove.type = "button";
+      remove.className = "twofa-delete";
+      remove.textContent = "删除";
+      remove.addEventListener("click", async () => {
+        try {
+          await api.delete(`/svc/twofa/${entry.id}`);
+          setStatus(status, `已删除 2FA：${entry.account}`, "success");
+          await loadTwofa();
+        } catch (error) {
+          setStatus(status, errorMessage(error), "error");
+        }
+      });
+      row.append(account, code, remaining, remove);
+      twofaList.append(row);
+    }
+  }
+
+  async function loadTwofa() {
+    try {
+      const data = await api.get("/svc/twofa");
+      twofaEntries = data.entries || [];
+      twofaFetchedAt = Date.now();
+      renderTwofa();
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  }
+
+  function startTwofaTimer() {
+    stopTwofaTimer();
+    twofaTimer = setInterval(() => {
+      if (!twofaView || twofaView.hidden) return;
+      const elapsed = Math.floor((Date.now() - twofaFetchedAt) / 1000);
+      let expired = false;
+      for (const entry of twofaEntries) {
+        const left = entry.remaining - elapsed;
+        if (left <= 0) expired = true;
+        const node = twofaList?.querySelector(
+          `[data-twofa-remaining="${entry.id}"]`);
+        if (node) node.textContent = `${Math.max(left, 0)} 秒`;
+      }
+      if (expired) loadTwofa();
+    }, 1000);
+  }
+
+  function stopTwofaTimer() {
+    if (twofaTimer) clearInterval(twofaTimer);
+    twofaTimer = null;
+  }
+
+  function showTwofa(show) {
+    if (twofaView) twofaView.hidden = !show;
+    if (show) {
+      if (workspace) workspace.hidden = true;
+      if (settingsView) settingsView.hidden = true;
+      loadTwofa();
+      startTwofaTimer();
+      doc.defaultView?.scrollTo({ top: 0 });
+    } else {
+      stopTwofaTimer();
+      stopTwofaScan();
+    }
+  }
+
+  twofaSearch?.addEventListener("input", renderTwofa);
+  doc.querySelector("#twofa-import")?.addEventListener("click", async () => {
+    const text = twofaImportText?.value || "";
+    if (!text.trim()) {
+      setStatus(status, "先粘贴 账号----密钥 再导入", "error");
+      return;
+    }
+    try {
+      const result = await api.post("/svc/twofa/import", { text });
+      if (twofaImportText) twofaImportText.value = "";
+      const failed = result.errors?.length || 0;
+      setStatus(
+        status,
+        failed
+          ? `2FA 已导入 ${result.imported} 条，${failed} 行格式不对已跳过`
+          : `2FA 已导入 ${result.imported} 条`,
+        failed ? "error" : "success",
+      );
+      await loadTwofa();
+    } catch (error) {
+      setStatus(status, errorMessage(error), "error");
+    }
+  });
+
+  // --- 2FA QR scanning (camera + image), jsQR bundled locally ---
+  let twofaStream = null;
+  let twofaScanTimer = null;
+
+  function decodeQrFromCanvas(canvas) {
+    const decoder = globalThis.jsQR;
+    if (typeof decoder !== "function" || !canvas.width) return null;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const result = decoder(image.data, canvas.width, canvas.height);
+    return result?.data || null;
+  }
+
+  async function importScannedTwofa(text) {
+    const result = await api.post("/svc/twofa/import", { text });
+    setStatus(status, `扫描添加成功，已导入 ${result.imported} 条 2FA`, "success");
+    await loadTwofa();
+  }
+
+  function stopTwofaScan() {
+    if (twofaScanTimer) clearInterval(twofaScanTimer);
+    twofaScanTimer = null;
+    twofaStream?.getTracks().forEach((track) => track.stop());
+    twofaStream = null;
+    const video = doc.querySelector("#twofa-video");
+    if (video) video.srcObject = null;
+    const box = doc.querySelector("#twofa-scan-box");
+    if (box) box.hidden = true;
+  }
+
+  async function startTwofaScan() {
+    const box = doc.querySelector("#twofa-scan-box");
+    const video = doc.querySelector("#twofa-video");
+    const scanStatus = doc.querySelector("#twofa-scan-status");
+    if (!navigator.mediaDevices?.getUserMedia || !video) {
+      setStatus(status, "这台设备打不开相机，请改用粘贴导入 2FA", "error");
+      return;
+    }
+    try {
+      twofaStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+    } catch {
+      setStatus(
+        status,
+        "相机权限被拒绝或没有摄像头，请允许相机权限，或改用粘贴导入 2FA",
+        "error",
+      );
+      return;
+    }
+    if (box) box.hidden = false;
+    if (scanStatus) scanStatus.textContent = "把 2FA 二维码对准取景框";
+    video.srcObject = twofaStream;
+    await video.play().catch(() => {});
+    const canvas = doc.createElement("canvas");
+    let handling = false;
+    twofaScanTimer = setInterval(async () => {
+      if (handling || !video.videoWidth) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      const text = decodeQrFromCanvas(canvas);
+      if (!text) return;
+      if (!isOtpauthText(text)) {
+        if (scanStatus) {
+          scanStatus.textContent =
+            "扫到的不是 2FA 二维码，请对准 otpauth 二维码，或点取消扫描";
+        }
+        return;
+      }
+      handling = true;
+      stopTwofaScan();
+      try {
+        await importScannedTwofa(text.trim());
+      } catch (error) {
+        setStatus(status, errorMessage(error), "error");
+      }
+    }, 250);
+  }
+
+  doc.querySelector("#twofa-scan")?.addEventListener("click", startTwofaScan);
+  doc.querySelector("#twofa-scan-cancel")
+    ?.addEventListener("click", stopTwofaScan);
+  doc.querySelector("#twofa-image")?.addEventListener("click", () => {
+    doc.querySelector("#twofa-image-file")?.click();
+  });
+  doc.querySelector("#twofa-image-file")
+    ?.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = doc.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const text = decodeQrFromCanvas(canvas);
+        if (!text) {
+          setStatus(status, "图片里没识别到二维码，请换一张清晰的截图", "error");
+        } else if (!isOtpauthText(text)) {
+          setStatus(status, "图片里的二维码不是 2FA 二维码", "error");
+        } else {
+          await importScannedTwofa(text.trim());
+        }
+      } catch (error) {
+        setStatus(status, errorMessage(error), "error");
+      }
+    });
+
+  // PC entry: topbar 2FA button toggles the same view.
+  doc.querySelector("#open-twofa")?.addEventListener("click", (event) => {
+    const show = twofaView?.hidden !== false;
+    showTwofa(show);
+    if (!show && workspace) workspace.hidden = false;
+    event.currentTarget.textContent = show ? "返回邮箱" : "2FA";
+  });
+
   if (bottomNav && isAndroidApp()) {
     // Native liquid-glass bar replaces the web nav in the Android app.
     bottomNav.hidden = typeof globalThis.AndroidNav?.setStyle === "function";
@@ -903,6 +1172,11 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         setActiveNav(name);
         if (doc.body) doc.body.dataset.navView = name;
         const showSettings = name === "mine";
+        if (name === "2fa") {
+          showTwofa(true);
+          return;
+        }
+        showTwofa(false);
         if (settingsView) settingsView.hidden = !showSettings;
         if (workspace) workspace.hidden = showSettings;
         if (showSettings) {

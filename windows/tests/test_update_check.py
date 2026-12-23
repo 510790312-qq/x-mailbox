@@ -105,23 +105,52 @@ def test_ui_settings_round_trip(monkeypatch, tmp_path):
     assert bad.status_code == 400
 
 
-def test_fetch_manifest_falls_back_to_next_mirror(monkeypatch):
+def _manifest(android, windows="2026-12-23b"):
+    return {
+        "windows": {"version": windows},
+        "android": {"version": android},
+    }
+
+
+def test_fetch_manifest_queries_all_sources_and_picks_newest(monkeypatch):
     from mail_manager import update_check
 
     calls = []
+    stale = _manifest("1.6.17")
+    fresh = _manifest("1.6.20", "2026-12-23c")
 
     def fake_fetch(url):
         calls.append(url)
-        if len(calls) < 3:
-            raise TimeoutError("timed out")
-        return MANIFEST
+        # githack (last source) is days-stale; jsDelivr is fresh.
+        if "githack" in url:
+            return stale
+        if "jsdelivr" in url:
+            return fresh
+        return stale
 
     monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
-    assert update_check.fetch_manifest() == MANIFEST
-    assert calls == list(update_check.MANIFEST_URLS)
+    assert update_check.fetch_manifest() == fresh
+    assert sorted(calls) == sorted(update_check.MANIFEST_URLS)
 
 
-def test_fetch_manifest_all_mirrors_fail(monkeypatch):
+def test_fetch_manifest_api_failure_stale_source_fresh_mirror(monkeypatch):
+    from mail_manager import update_check
+
+    stale = _manifest("1.6.17")
+    fresh = _manifest("1.6.20", "2026-12-23c")
+
+    def fake_fetch(url):
+        if "api.github.com" in url:
+            raise TimeoutError("timed out")
+        if "jsdelivr" in url:
+            return fresh
+        return stale
+
+    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
+    assert update_check.fetch_manifest() == fresh
+
+
+def test_fetch_manifest_all_sources_fail(monkeypatch):
     from mail_manager import update_check
 
     def fake_fetch(url):
@@ -135,7 +164,7 @@ def test_fetch_manifest_all_mirrors_fail(monkeypatch):
         assert "检测更新失败" in str(error)
 
 
-def test_fetch_manifest_fresh_source_short_circuits(monkeypatch):
+def test_fetch_manifest_override_url_tried_alone(monkeypatch):
     from mail_manager import update_check
 
     calls = []
@@ -145,31 +174,6 @@ def test_fetch_manifest_fresh_source_short_circuits(monkeypatch):
         return MANIFEST
 
     monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
-    assert update_check.fetch_manifest() == MANIFEST
-    assert calls == [update_check.FRESH_MANIFEST_URLS[0]]
-
-
-def test_fetch_manifest_picks_newest_among_stale_mirrors(monkeypatch):
-    from mail_manager import update_check
-
-    stale = {
-        "windows": {"version": "2026-12-21o"},
-        "android": {"version": "1.6.11"},
-    }
-    newer = {
-        "windows": {"version": "2026-12-22b"},
-        "android": {"version": "1.6.15"},
-    }
-    by_url = {
-        update_check.MANIFEST_URLS[2]: stale,
-        update_check.MANIFEST_URLS[3]: newer,
-        update_check.MANIFEST_URLS[4]: stale,
-    }
-
-    def fake_fetch(url):
-        if url in update_check.FRESH_MANIFEST_URLS:
-            raise TimeoutError("timed out")
-        return by_url[url]
-
-    monkeypatch.setattr(update_check, "_fetch_one", fake_fetch)
-    assert update_check.fetch_manifest() == newer
+    override = "https://example.test/version.json"
+    assert update_check.fetch_manifest(override) == MANIFEST
+    assert calls == [override]

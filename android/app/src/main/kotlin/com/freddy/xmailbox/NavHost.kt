@@ -64,8 +64,8 @@ object NavState {
     }
 }
 
-private val tabNames = listOf("all", "bound", "invalid", "mine")
-private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "设置")
+private val tabNames = listOf("all", "bound", "invalid", "2fa", "mine")
+private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "设置")
 
 private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
@@ -95,6 +95,18 @@ private val keyIcon = icon("key") {
         moveTo(16.5f, 17.5f); lineTo(19.5f, 14.5f)
     }
 }
+private val lockIcon = icon("lock") {
+    path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+        moveTo(5f, 10f); horizontalLineTo(19f); verticalLineTo(20f)
+        horizontalLineTo(5f); close()
+        moveTo(8f, 10f); verticalLineTo(7f)
+        arcTo(4f, 4f, 0f, true, true, 16f, 7f)
+        verticalLineTo(10f)
+        moveTo(12f, 13.5f)
+        arcTo(1.6f, 1.6f, 0f, true, false, 10.4f, 15f)
+        arcTo(1.6f, 1.6f, 0f, true, false, 12f, 13.5f)
+    }
+}
 private val settingsIcon = icon("settings") {
     path(fill = null, stroke = androidx.compose.ui.graphics.SolidColor(Color.Black), strokeLineWidth = 1.8f) {
         moveTo(12f, 9f)
@@ -112,7 +124,7 @@ private val settingsIcon = icon("settings") {
         moveTo(7.4f, 16.6f); lineTo(5.3f, 18.7f)
     }
 }
-private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, settingsIcon)
+private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, lockIcon, settingsIcon)
 
 @Composable
 fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
@@ -301,7 +313,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             NavState.selected = i
                             onSelect(tabNames[i])
                         },
-                        modifier = Modifier.defaultMinSize(minWidth = 72.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 62.dp),
                     ) {
                         val itemColor = if (i == NavState.selected)
                             NavState.themeColor

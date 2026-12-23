@@ -8,6 +8,7 @@
   <title>X邮箱 · 邮箱管理</title>
   <!--AUTH_STATE-->
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/js/vendor/jsqr.js"></script>
   <script type="module" src="/static/js/app.js"></script>
 </head>
 <body data-app-root>
@@ -25,7 +26,7 @@
         <input id="login-password" name="password" type="password" autocomplete="current-password" required>
         <button class="button button-primary button-wide" type="submit">进入工作台</button>
       </form>
-      <p class="hint">安卓版 1.6.20（2026-12-23c）</p>
+      <p class="hint">安卓版 1.6.21（2026-12-23c）</p>
     </section>
   </main>
 
@@ -36,6 +37,7 @@
         <span><strong>X邮箱</strong><small>X MAILBOX</small></span>
       </a>
       <div class="topbar-actions">
+        <button id="open-twofa" class="button button-quiet" type="button">2FA</button>
         <button id="check-update" class="button button-quiet" type="button">检测更新</button>
         <button id="open-google-settings" class="button button-quiet" type="button">谷歌授权设置</button>
         <button id="random-unbound" class="button button-quiet" type="button">随机未绑定</button>
@@ -202,6 +204,35 @@
       </div>
       <p class="settings-about">关于 X邮箱 · 本地运行，账号数据只保存在这台设备上</p>
     </section>
+    <section id="twofa-view" class="twofa-view" hidden aria-label="2FA">
+      <h1 class="settings-title">2FA</h1>
+      <p class="settings-subtitle">独立模块，与邮箱账号分开；动态验证码点击复制</p>
+      <div class="settings-card">
+        <h2>导入 2FA</h2>
+        <p class="hint">每行一个：账号----密钥（账号可以是任意名称，不必是邮箱）；也支持表格粘贴（Tab/逗号/竖线分隔）和 otpauth://totp/... 链接。密钥加密保存在本机，不会显示出来。</p>
+        <textarea id="twofa-import-text" rows="4" spellcheck="false" autocomplete="off" placeholder="账号----2FA密钥，一行一个，可批量粘贴"></textarea>
+        <div class="dialog-actions">
+          <button id="twofa-scan" class="button button-primary" type="button">扫描添加</button>
+          <button id="twofa-image" class="button button-outline" type="button">从图片识别</button>
+          <input id="twofa-image-file" type="file" accept="image/*" hidden>
+          <button id="twofa-import" class="button button-outline" type="button">导入 2FA</button>
+        </div>
+        <div id="twofa-scan-box" class="twofa-scan-box" hidden>
+          <video id="twofa-video" playsinline muted></video>
+          <div class="twofa-scan-frame" aria-hidden="true"></div>
+          <p id="twofa-scan-status" class="hint">把 2FA 二维码对准取景框</p>
+          <button id="twofa-scan-cancel" class="button button-quiet" type="button">取消扫描</button>
+        </div>
+      </div>
+      <div class="settings-card">
+        <label class="search-box" for="twofa-search">
+          <span>搜索</span>
+          <input id="twofa-search" type="search" placeholder="按账号筛选" autocomplete="off">
+        </label>
+        <div id="twofa-list" class="twofa-list"></div>
+        <p id="twofa-empty" class="hint">还没有 2FA 条目，先在上面导入。</p>
+      </div>
+    </section>
     <nav id="bottom-nav" class="bottom-nav" aria-label="主导航" hidden>
       <span class="bottom-nav-indicator" aria-hidden="true"></span>
       <button class="bottom-nav-item is-active" type="button" data-nav="all" aria-pressed="true">
@@ -215,6 +246,10 @@
       <button class="bottom-nav-item" type="button" data-nav="invalid" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M17 6l2.5 2.5M14 9l2 2"/></svg>
         <span>令牌失效</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-nav="2fa" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6"/></svg>
+        <span>2FA</span>
       </button>
       <button class="bottom-nav-item" type="button" data-nav="mine" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>

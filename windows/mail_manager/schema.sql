@@ -81,3 +81,18 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value_ciphertext TEXT NOT NULL
 );
+
+-- 2FA (TOTP) entries: independent module, separate from mailbox accounts.
+CREATE TABLE IF NOT EXISTS twofa_entries (
+    id BIGSERIAL PRIMARY KEY,
+    account TEXT NOT NULL,
+    account_normalized TEXT NOT NULL UNIQUE,
+    issuer TEXT NOT NULL DEFAULT '',
+    secret_ciphertext TEXT NOT NULL,
+    digits INTEGER NOT NULL DEFAULT 6,
+    period INTEGER NOT NULL DEFAULT 30,
+    algorithm TEXT NOT NULL DEFAULT 'SHA1',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (length(trim(account)) > 0)
+);
