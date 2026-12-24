@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-23g",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-36/x-mailbox-windows-setup-v46.exe",
-    "notes": "安卓 1.6.28：导航栏按 1.6.25 MicMask 胶囊与水滴玻璃原样，只改导航栏背景——backdrop 喂导航栏下方真实页面内容，组件 lens 在胶囊边缘折射、中间透出底下内容，无描边线、无黑块；修复版本号显示（升级后仍显示旧版），构建与发布加版本一致性校验。PC 仍 v46。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-37/x-mailbox-windows-setup-v46.exe",
+    "notes": "安卓 1.6.29：导航栏参考 X配音（bodle-voice）v1.1.13——复制其 glass FloatingBottomBar 组件与 Kyant backdrop 挂载方式，真实页面 layerBackdrop 记录为 backdrop，组件 lens 边缘折射、中间透出底下内容，透明度滑杆控制 containerAlpha；六个 tab、白字默认/选中主题色不变，不再快照截条模拟透视。PC 仍 v46。",
     "size": 13382759,
     "sha256": "168eef59c3125cb3879150306ca41db15b074ba241e9ba8c26920e4341f8d2d7"
   },
   "android": {
-    "version": "1.6.28",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-36/x-mailbox-android-1.6.28.apk",
-    "notes": "安卓 1.6.28：导航栏按 1.6.25 MicMask 胶囊与水滴玻璃原样，只改导航栏背景——backdrop 喂导航栏下方真实页面内容，组件 lens 在胶囊边缘折射、中间透出底下内容，无描边线、无黑块；修复版本号显示（升级后仍显示旧版），构建与发布加版本一致性校验。PC 仍 v46。",
-    "size": 48121347,
-    "sha256": "1aa1abffecc5a5c180d59fe2631ca5f02e5a34411af3d57c1615769466912440"
+    "version": "1.6.29",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-37/x-mailbox-android-1.6.29.apk",
+    "notes": "安卓 1.6.29：导航栏参考 X配音（bodle-voice）v1.1.13——复制其 glass FloatingBottomBar 组件与 Kyant backdrop 挂载方式，真实页面 layerBackdrop 记录为 backdrop，组件 lens 边缘折射、中间透出底下内容，透明度滑杆控制 containerAlpha；六个 tab、白字默认/选中主题色不变，不再快照截条模拟透视。PC 仍 v46。",
+    "size": 47154633,
+    "sha256": "cbf76d222e4b386760994d64aacb31b564a8c0f2c30ab21a696031c993daab49"
   }
 }

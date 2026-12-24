@@ -1,5 +1,5 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
-package com.taocrypt.micmask.ui2.glass
+package com.freddy.xmailbox.glass
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown

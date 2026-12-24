@@ -21,16 +21,19 @@ Android SDK 35、Gradle 8.13、本地 Maven 仓库、签名 keystore）。
 
 ## 底部导航
 
-底部导航是原样复制自
-[Taocrypt/MicMask](https://github.com/Taocrypt/MicMask)（GPL-3.0）的
-`ui2/glass` FloatingBottomBar 胶囊（源自 Kyant0/AndroidLiquidGlass，
-Apache-2.0），宿主在 `com.freddy.xmailbox.NavHost`。胶囊形状、水滴
-滑动/按压放大不改；只改中间透明：宿主主题把 surfaceContainer 设为
-透明且不给组件 backdrop（空 backdrop 被其着色器采样渲染成不透明黑，
-1.6.25 真机纯黑），中间透出底下页面，玻璃感只在外描边一圈亮边
-（宿主绘制），透明度滑杆控制中间极淡衬底。组件文件有一处最小本地
-修改（文件头已注明）：无 backdrop 时用 graphicsLayer 按原公式补回
-胶囊/水滴按压放大。1.6.26 的宿主自建胶囊已被否决并删除。
+底部导航参考 freddy 自己的
+[bodle-voice（X配音）](https://github.com/510790312-qq/bodle-voice)
+v1.1.13（2026-12-24 他指定参考该项目导航栏）：其 `glass` 包
+FloatingBottomBar 组件复制到 `com.freddy.xmailbox.glass`（文件头保留
+Apache-2.0 署名：源自 compose-miuix-ui/miuix 示例与
+Kyant0/AndroidLiquidGlass），依赖 `io.github.kyant0:backdrop:1.0.0`
+（Apache-2.0）。宿主 `com.freddy.xmailbox.NavHost` 按 X配音原样
+挂载：真实页面内容 `AndroidView + layerBackdrop` 记录为 backdrop
+层（以页面底色播种），组件 lens 着色器折射底下内容、中间透出；
+`surfaceContainer` 深色 #17171A、`containerAlpha` 由设置透明度
+滑杆经 X配音的 alphaFromTransparency 公式换算。X邮箱适配只有：
+六个 tab、白字默认/选中主题色、深色玻璃胶囊（两种模式一致）。
+不再做快照截条/镜像/边缘延伸模拟透视。
 
 ## 2FA 扫码
 

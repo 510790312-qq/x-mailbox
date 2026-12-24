@@ -1,5 +1,5 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
-package com.taocrypt.micmask.ui2.glass
+package com.freddy.xmailbox.glass
 
 import android.annotation.SuppressLint
 import android.graphics.RuntimeShader
@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.util.fastCoerceIn
-import com.taocrypt.micmask.ui2.glass.inspectDragGestures
+import com.freddy.xmailbox.glass.inspectDragGestures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.intellij.lang.annotations.Language

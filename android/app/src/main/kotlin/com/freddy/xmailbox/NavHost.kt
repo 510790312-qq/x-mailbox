@@ -1,21 +1,17 @@
 package com.freddy.xmailbox
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.webkit.WebView
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,41 +20,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
-import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.darkColorScheme
+import com.freddy.xmailbox.glass.FloatingBottomBar
+import com.freddy.xmailbox.glass.FloatingBottomBarItem
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
- * Host for MicMask's FloatingBottomBar (copied verbatim under
- * com.taocrypt.micmask.ui2.glass, GPL-3.0). Capsule and droplet
- * glass are MicMask's, unmodified (freddy, 2026-12-24:
- * 「按安卓 1.6.25这个版本改。我只要导航栏改。不要改水滴玻璃」
- * and 「不是外描边。是边缘改成水滴玻璃的折射」). The host
- * only feeds the component's backdrop with the real page
- * content under the bar so its own lens shader refracts at
- * the capsule edge while the middle stays see-through.
+ * Bottom nav hosted the way freddy's bodle-voice (X配音)
+ * v1.1.13 hosts it, at his request (2026-12-24:
+ * 「参考一下这个项目的导航栏」): the real page content is
+ * recorded as the backdrop layer
+ * (AndroidView + layerBackdrop, backdrop seeded with the
+ * page background colour) and the glass FloatingBottomBar
+ * from that project (see glass/ package) refracts it.
+ * Adaptations for X邮箱 only: six tabs, white default /
+ * theme-colour selected labels (freddy's colour spec; the
+ * capsule stays dark glass in both modes so white labels
+ * read), and the settings transparency slider mapped
+ * through bodle-voice's alphaFromTransparency formula.
+ * No snapshot capture, mirroring or edge-extension: the
+ * component samples the live page layer itself.
  */
 object NavState {
     var alphaPercent by mutableIntStateOf(75)
@@ -76,15 +68,6 @@ object NavState {
         this.liquid = liquid
     }
 }
-
-/**
- * Backdrop content alpha for the settings transparency
- * slider (30..100, default 75): fuller slider = page content
- * under the capsule shows through clearer; lower = content
- * fades toward the page background colour (more solid bar).
- */
-internal fun navBackdropAlpha(alphaPercent: Int): Float =
-    0.45f + 0.55f * ((alphaPercent.coerceIn(30, 100) - 30) / 70f)
 
 private val tabNames = listOf("all", "bound", "invalid", "2fa", "sms", "mine")
 private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "接码", "设置")
@@ -158,209 +141,88 @@ private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, lockIcon, smsIcon, 
 
 @Composable
 fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
-    // Host theme only: primary = freddy's theme colour (droplet
-    // accent / selected tab), background dark so the component
-    // keeps its dark-glass choices, surfaceContainer a dark
-    // neutral -- the component paints it at 0.4 alpha over the
-    // backdrop content, the MicMask dark-glass tint. The
-    // capsule middle is see-through because the backdrop is
-    // the real page (below), not an empty layer: feeding an
-    // empty transparent backdrop made the shader render the
-    // capsule solid black (1.6.25), and a host-drawn rim line
-    // is not what freddy asked for -- the edge refraction must
-    // come from the component's own lens shader bending the
-    // content under the capsule edge.
-    val colors = remember(NavState.themeColor) {
-        darkColorScheme(
-            primary = NavState.themeColor,
-            background = Color(0xFF121212),
-            surfaceContainer = Color(0xFF1C1C1E),
-        )
+    // bodle-voice: surface = page background colour, seeded
+    // into the backdrop so the shader never samples empty
+    // transparency (which rendered solid black in 1.6.25).
+    val surface = if (NavState.dark) Color(0xFF060607) else Color(0xFFF2F2F7)
+    val backdrop = rememberLayerBackdrop {
+        drawRect(surface, style = Fill)
+        drawContent()
     }
-    MiuixTheme(colors = colors) {
-        var barOffset by remember { mutableStateOf(Offset.Zero) }
-        var barSize by remember { mutableStateOf(Size.Zero) }
-        // Real page content under the bar, fed to the component
-        // as its backdrop. MicMask's native hosting records the
-        // whole content layer (1.6.9, whose liquid-glass look
-        // freddy approved), but recording the WebView every
-        // frame flickered the whole page. Host-side compromise:
-        // Draw only the strip under the capsule (plus
-        // 48dp around it for the lens to sample), only when the
-        // page scrolled or every ~0.7s, double-buffered so the
-        // bitmap on screen is never mutated in place. The page
-        // itself is never recorded, so no flicker/lag; the
-        // component lens refracts this real content at the
-        // capsule edge and the middle shows it through.
-        var backdropBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-        var backdropOffset by remember { mutableStateOf(IntOffset.Zero) }
-        var backdropDrawSize by remember { mutableStateOf(IntSize.Zero) }
-        val buffers = remember { arrayOfNulls<Bitmap>(2) }
-        var bufferIndex by remember { mutableIntStateOf(0) }
-        val pageDirty = remember { AtomicBoolean(true) }
-        val density = LocalDensity.current
-        val backdrop = rememberLayerBackdrop { drawContent() }
-        LaunchedEffect(Unit) {
-            var lastCapture = 0L
-            while (true) {
-                delay(90)
-                val now = System.currentTimeMillis()
-                if (barSize.width <= 0f || webView.width <= 0) continue
-                if (!pageDirty.get() && backdropBitmap != null &&
-                    now - lastCapture < 700) continue
-                pageDirty.set(false)
-                lastCapture = now
-                val pad = with(density) { 48.dp.roundToPx() }
-                val left = (barOffset.x.toInt() - pad).coerceAtLeast(0)
-                val top = (barOffset.y.toInt() - pad).coerceAtLeast(0)
-                val right = (barOffset.x.toInt() +
-                    barSize.width.toInt() + pad).coerceAtMost(webView.width)
-                val bottom = (barOffset.y.toInt() +
-                    barSize.height.toInt() + pad).coerceAtMost(webView.height)
-                if (right <= left || bottom <= top) continue
-                bufferIndex = 1 - bufferIndex
-                var bmp = buffers[bufferIndex]
-                if (bmp == null || bmp.width != right - left ||
-                    bmp.height != bottom - top) {
-                    bmp = Bitmap.createBitmap(
-                        right - left, bottom - top,
-                        Bitmap.Config.ARGB_8888)
-                    buffers[bufferIndex] = bmp
-                }
-                // webView.draw into a strip-sized canvas (the
-                // capture route that worked on freddy's phone in
-                // 1.6.10; PixelCopy has no View overload and a
-                // Window capture would include the capsule
-                // itself). Synchronous but strip-only and
-                // throttled above; double-buffered swap.
-                val canvas = Canvas(bmp)
-                canvas.translate(-left.toFloat(), -top.toFloat())
-                webView.draw(canvas)
-                backdropOffset = IntOffset(left, top)
-                backdropDrawSize = IntSize(right - left, bottom - top)
-                backdropBitmap = bmp.asImageBitmap()
-            }
-        }
-        // No statusBarsPadding here: MainActivity's root View
-        // already pads for the status bar, so adding it again in
-        // Compose double-counted the inset and left a large blank
-        // band above the hero poster (freddy, 2026-12-23).
-        Box(Modifier.fillMaxSize()) {
-            // Backdrop layer: page background colour (so the
-            // shader never samples transparency into black
-            // before the first capture) plus the captured strip
-            // at its real position, aligned 1:1 with the page.
-            // Behind the WebView; only the component samples it.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop),
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawRect(
-                        if (NavState.dark) Color(0xFF111111)
-                        else Color.White)
-                    backdropBitmap?.let { image ->
-                        drawImage(
-                            image,
-                            dstOffset = backdropOffset,
-                            dstSize = backdropDrawSize,
-                            alpha = navBackdropAlpha(
-                                NavState.alphaPercent),
+    // No statusBarsPadding here: MainActivity's root View
+    // already pads for the status bar; adding it again in
+    // Compose double-counted the inset (blank band above
+    // the hero poster, 2026-12-23).
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
+        )
+        FloatingBottomBar(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .navigationBarsPadding().padding(bottom = 12.dp)
+                .clickable(remember { MutableInteractionSource() }, null) {},
+            selectedIndex = { NavState.selected },
+            onSelected = { i ->
+                NavState.selected = i
+                onSelect(tabNames[i])
+            },
+            backdrop = backdrop,
+            onReselect = { onSelect(tabNames[NavState.selected]) },
+            tabsCount = tabNames.size,
+            // Dark-glass capsule in both modes (freddy's
+            // screenshots + white-label spec); bodle-voice
+            // passes its card colour, dark #17171A.
+            isDarkTheme = true,
+            accent = NavState.themeColor,
+            surfaceContainer = Color(0xFF17171A),
+            isBlurEnabled = NavState.liquid,
+            // bodle-voice alphaFromTransparency(pct):
+            // (1 - pct/100) coerced to 0.05..0.95, so the
+            // settings slider at 75 gives containerAlpha
+            // 0.25 and fuller slider = clearer capsule.
+            containerAlpha = (1f - NavState.alphaPercent / 100f)
+                .coerceIn(0.05f, 0.95f),
+            isGaussianBlurEnabled = true,
+        ) {
+            tabLabels.forEachIndexed { i, label ->
+                FloatingBottomBarItem(
+                    onClick = {
+                        NavState.selected = i
+                        onSelect(tabNames[i])
+                    },
+                    modifier = Modifier.sizeIn(minWidth = 54.dp),
+                ) {
+                    val itemColor = if (i == NavState.selected)
+                        NavState.themeColor
+                    else Color.White
+                    // Soft dark shadow copy behind the icon
+                    // and text shadow below: white labels stay
+                    // readable over light content refracting
+                    // through the capsule.
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            tabIcons[i], null,
+                            tint = Color.Black.copy(alpha = 0.35f),
+                            modifier = Modifier.offset {
+                                IntOffset(0, 2)
+                            },
                         )
+                        Icon(tabIcons[i], label, tint = itemColor)
                     }
-                }
-            }
-            AndroidView(
-                factory = {
-                    webView.setOnScrollChangeListener { _, _, _, _, _ ->
-                        pageDirty.set(true)
-                    }
-                    webView
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            // Hosted exactly the way MicMask hosts it:
-            // BottomCenter + navigationBarsPadding + 12dp bottom,
-            // no graphicsLayer/stage around the bar (an alpha
-            // offscreen layer clipped the press magnification
-            // at the bar bounds, 1.6.11-1.6.19). Capsule,
-            // droplet, lens refraction are the component's.
-            FloatingBottomBar(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 12.dp)
-                    .onGloballyPositioned { coords ->
-                        val pos = coords.positionInParent()
-                        val size = Size(
-                            coords.size.width.toFloat(),
-                            coords.size.height.toFloat())
-                        if (size != barSize ||
-                            (pos - barOffset).getDistance() > 0.5f) {
-                            barOffset = pos
-                            barSize = size
-                            pageDirty.set(true)
-                        }
-                    }
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {},
-                selectedIndex = { NavState.selected },
-                onSelected = { i ->
-                    NavState.selected = i
-                    onSelect(tabNames[i])
-                },
-                backdrop = backdrop,
-                onReselect = { onSelect(tabNames[NavState.selected]) },
-                tabsCount = tabNames.size,
-                isBlurEnabled = NavState.liquid,
-                isGaussianBlurEnabled = !NavState.liquid,
-            ) {
-                tabLabels.forEachIndexed { i, label ->
-                    FloatingBottomBarItem(
-                        onClick = {
-                            NavState.selected = i
-                            onSelect(tabNames[i])
-                        },
-                        modifier = Modifier.defaultMinSize(minWidth = 54.dp),
-                    ) {
-                        val itemColor = if (i == NavState.selected)
-                            NavState.themeColor
-                        else Color.White
-                        // Soft dark shadow copy behind the icon
-                        // and text shadow below: white labels stay
-                        // readable over light page content showing
-                        // through the capsule middle.
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                tabIcons[i], null,
-                                tint = Color.Black.copy(alpha = 0.35f),
-                                modifier = Modifier.offset {
-                                    IntOffset(0, 2)
-                                },
-                            )
-                            Icon(
-                                tabIcons[i], label,
-                                tint = itemColor,
-                            )
-                        }
-                        Text(
-                            label, fontSize = 11.sp, lineHeight = 14.sp,
-                            color = itemColor,
-                            style = TextStyle(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(
-                                        alpha = 0.45f),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 3f,
-                                ),
+                    Text(
+                        label, fontSize = 11.sp, lineHeight = 14.sp,
+                        color = itemColor,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.45f),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 3f,
                             ),
-                            maxLines = 1, softWrap = false,
-                            overflow = TextOverflow.Visible,
-                        )
-                    }
+                        ),
+                        maxLines = 1, softWrap = false,
+                        overflow = TextOverflow.Visible,
+                    )
                 }
             }
         }

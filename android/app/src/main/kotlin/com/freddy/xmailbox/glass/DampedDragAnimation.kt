@@ -1,5 +1,5 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
-package com.taocrypt.micmask.ui2.glass
+package com.freddy.xmailbox.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -10,7 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
-import com.taocrypt.micmask.ui2.glass.inspectDragGestures
+import com.freddy.xmailbox.glass.inspectDragGestures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.filter

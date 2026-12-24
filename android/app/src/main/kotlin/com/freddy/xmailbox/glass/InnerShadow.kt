@@ -1,7 +1,7 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
 // Ported from miuix example: component/liquid/InnerShadow.kt (Apache 2.0).
 // Adapted from Kyant0/AndroidLiquidGlass — https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
-package com.taocrypt.micmask.ui2.glass
+package com.freddy.xmailbox.glass
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable

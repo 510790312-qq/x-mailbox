@@ -1,5 +1,7 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
-package com.taocrypt.micmask.ui2.glass
+// Copied from freddy's own bodle-voice (X配音) v1.1.13 glass package at his request
+// (2026-12-24: reference that project's nav bar); package renamed only.
+package com.freddy.xmailbox.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
@@ -32,19 +34,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
-import com.taocrypt.micmask.ui2.glass.*
-import com.taocrypt.micmask.ui2.glass.DampedDragAnimation
-import com.taocrypt.micmask.ui2.glass.InteractiveHighlight
+import com.freddy.xmailbox.glass.*
+import com.freddy.xmailbox.glass.DampedDragAnimation
+import com.freddy.xmailbox.glass.InteractiveHighlight
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.*
-import top.yukonga.miuix.kmp.blur.highlight.BloomStroke
-import top.yukonga.miuix.kmp.blur.highlight.Highlight
-import top.yukonga.miuix.kmp.blur.highlight.LightPosition
-import top.yukonga.miuix.kmp.blur.highlight.LightSource
-import top.yukonga.miuix.kmp.blur.sensor.rememberDeviceTilt
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import com.kyant.backdrop.*
+import com.kyant.backdrop.backdrops.*
+import com.kyant.backdrop.effects.*
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
 import kotlin.math.*
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
@@ -55,22 +55,9 @@ private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
 
 private val iosIndicatorSpecular: Highlight = Highlight(
     width = 1.dp,
+    blurRadius = 2.0.dp,
     alpha = 1f,
-    style = BloomStroke(
-        color = Color.White.copy(alpha = 0.12f),
-        innerBlurRadius = 2.0.dp,
-        primaryLight = LightSource(
-            position = LightPosition(0.5f, -0.3f, -0.05f),
-            color = Color.White,
-            intensity = 1f,
-        ),
-        secondaryLight = LightSource(
-            position = LightPosition(0.5f, 0.8f, -0.5f),
-            color = Color.White,
-            intensity = 0.4f,
-        ),
-        dualPeak = true,
-    ),
+    style = HighlightStyle.Default(intensity = 0.12f, angle = 45f),
 )
 
 // Mirrors HighlightStyle.kt's LIGHT_REF — keep in sync.
@@ -105,18 +92,11 @@ private fun rememberGravityRotatedHighlight(
     val gravityAngle = rememberQuantizedGravityAngle()
     return remember(gravityAngle, base, extraDegrees) {
         derivedStateOf {
-            val baseStyle = base.style as BloomStroke
-            val basePrimary = baseStyle.primaryLight
+            val baseStyle = base.style as HighlightStyle.Default
             val rad = gravityAngle.value + (extraDegrees * PI / 180.0).toFloat()
             base.copy(
                 style = baseStyle.copy(
-                    primaryLight = basePrimary.copy(
-                        position = LightPosition(
-                            x = LIGHT_REF_X + cos(rad),
-                            y = LIGHT_REF_Y + sin(rad),
-                            z = basePrimary.position.z,
-                        ),
-                    ),
+                    angle = (atan2(sin(rad), cos(rad)) * 180.0 / PI).toFloat(),
                 ),
             )
         }
@@ -161,21 +141,23 @@ fun FloatingBottomBar(
     // 点在当前选中的指示器上（没拖动）：选中栏下面的按钮被指示器盖住收不到点击，由这里转发
     onReselect: () -> Unit = {},
     tabsCount: Int,
+    isDarkTheme: Boolean = true,
+    accent: Color = Color(0xFF5EA8FF),
+    surfaceContainer: Color = Color(0xFF17171A),
     isBlurEnabled: Boolean = true,
+    // Background alpha of the dock surface (settings transparency slider).
+    containerAlpha: Float = 0.4f,
     // 液态玻璃关闭时的普通高斯模糊
     isGaussianBlurEnabled: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val isInLightTheme = colorScheme.background.luminance() >= 0.5f
-    val isDark = colorScheme.background.luminance() < 0.5f
-    val accentColor = colorScheme.primary
-    // 液态玻璃关闭但开了模糊时, 底色交给模糊的混合色, 自身保持透明
-    val gaussianBlurBackdrop = if (!isBlurEnabled && isGaussianBlurEnabled) backdrop else null
-    val containerColor = when {
-        isBlurEnabled -> colorScheme.surfaceContainer.copy(0.4f)
-        gaussianBlurBackdrop != null -> Color.Transparent
-        else -> colorScheme.surfaceContainer
-    }
+    val isInLightTheme = !isDarkTheme
+    val isDark = isDarkTheme
+    val accentColor = accent
+    // 毛玻璃（isBlurEnabled=false）也要有和液态玻璃一样的半透明容器背景：
+    // 之前 gaussian 路径把 containerColor 设成 Transparent，而绘制分支只在
+    // isBlurEnabled 时 drawBackdrop，导致毛玻璃档背景整个消失。
+    val containerColor = surfaceContainer.copy(containerAlpha.coerceIn(0.05f, 0.95f))
 
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
@@ -317,18 +299,23 @@ fun FloatingBottomBar(
                     ),
                 )
                 .then(
-                    if (isBlurEnabled && backdrop != null) {
+                    if (backdrop != null && (isBlurEnabled || isGaussianBlurEnabled)) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { pillShape },
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
-                                lens(
-                                    refractionHeight = 24.dp.toPx(),
-                                    refractionAmount = 24.dp.toPx(),
-                                )
+                                if (isBlurEnabled) {
+                                    blur(4.dp.toPx())
+                                    lens(
+                                        refractionHeight = 24.dp.toPx(),
+                                        refractionAmount = 24.dp.toPx(),
+                                    )
+                                } else {
+                                    // 毛玻璃：大半径高斯模糊，无折射
+                                    blur(18.dp.toPx())
+                                }
                             },
                             highlight = { baseHighlight.value.copy(alpha = 0.75f) },
                             layerBlock = {
@@ -341,19 +328,6 @@ fun FloatingBottomBar(
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
-                    } else if (gaussianBlurBackdrop != null) {
-                        Modifier
-                            .textureBlur(
-                                backdrop = gaussianBlurBackdrop,
-                                shape = pillShape,
-                                blurRadius = 25f,
-                                colors = BlurDefaults.blurColors(
-                                    blendColors = listOf(
-                                        BlendColorEntry(color = colorScheme.surfaceContainer.copy(0.6f)),
-                                    ),
-                                ),
-                            )
-                            .background(containerColor, pillShape)
                     } else {
                         Modifier.background(containerColor, pillShape)
                     },
@@ -386,7 +360,7 @@ fun FloatingBottomBar(
                                     val progress = dampedDragAnimation.pressProgress
                                     padding = maxOf(padding, 40.dp.toPx())
                                     vibrancy()
-                                    blur(4.dp.toPx(), 4.dp.toPx())
+                                    blur(4.dp.toPx())
                                     lens(
                                         refractionHeight = 24.dp.toPx(),
                                         refractionAmount = 24.dp.toPx(),
@@ -437,7 +411,7 @@ fun FloatingBottomBar(
                                         refractionHeight = 10.dp.toPx() * progress,
                                         refractionAmount = 14.dp.toPx() * progress,
                                         depthEffect = true,
-                                        chromaticAberration = 0.5f,
+                                        chromaticAberration = true,
                                     )
                                 },
                                 highlight = { pillHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
