@@ -115,6 +115,7 @@ class FakeStoredAccount:
     bound: bool = False
     bound_at: object = None
     bound_flag: str = ""
+    pinned_at: object = None
     token_valid: bool = True
     verification_code_ciphertext: object = None
     verification_code_received_at: object = None
@@ -143,8 +144,17 @@ class FakeAccountRepository:
                 verification_code_ciphertext=account.verification_code_ciphertext,
                 verification_code_received_at=account.verification_code_received_at,
                 bound_flag=getattr(account, "bound_flag", "") or ("red" if account.bound else ""),
+                pinned_at=getattr(account, "pinned_at", None),
             )
-            for account in sorted(self.accounts.values(), key=lambda item: item.id)
+            for account in sorted(
+                self.accounts.values(),
+                key=lambda item: (
+                    getattr(item, "pinned_at", None) is None,
+                    -(getattr(item, "pinned_at", None).timestamp()
+                      if getattr(item, "pinned_at", None) else 0),
+                    item.id,
+                ),
+            )
         ]
 
     def upsert_accounts(self, accounts):
@@ -174,6 +184,12 @@ class FakeAccountRepository:
                         refresh_token_ciphertext=account.refresh_token_ciphertext,
                         bound=bool(getattr(account, "bound_flag", None)),
                         bound_flag=getattr(account, "bound_flag", None) or "",
+                        pinned_at=(
+                            (getattr(account, "pinned_at", None)
+                             or __import__("datetime").datetime.now(
+                                 __import__("datetime").UTC))
+                            if getattr(account, "pinned", None) else None
+                        ),
                     )
                     continue
                 self.accounts[existing.id] = replace(
@@ -189,6 +205,15 @@ class FakeAccountRepository:
                     bound_flag=(account.bound_flag
                                 if getattr(account, "bound_flag", None) is not None
                                 else getattr(existing, "bound_flag", "")),
+                    pinned_at=(
+                        (getattr(account, "pinned_at", None)
+                         or __import__("datetime").datetime.now(
+                             __import__("datetime").UTC))
+                        if getattr(account, "pinned", None)
+                        else None
+                        if getattr(account, "pinned", None) is not None
+                        else getattr(existing, "pinned_at", None)
+                    ),
                 )
         except BaseException:
             self.accounts = snapshot
@@ -226,12 +251,18 @@ class FakeAccountRepository:
             bound = account.bound
             flag = getattr(account, "bound_flag", "") or ("red" if bound else "")
         token_valid = changes.get("token_valid", account.token_valid)
+        pinned_at = (
+            (now if changes["pinned"] else None)
+            if "pinned" in changes
+            else getattr(account, "pinned_at", None)
+        )
         updated = replace(
             account,
             bound=bound,
             bound_flag=flag,
             bound_at=now if bound else None,
             token_valid=token_valid,
+            pinned_at=pinned_at,
         )
         self.accounts[account_id] = updated
         return self.list_accounts()[

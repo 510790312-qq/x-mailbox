@@ -27,6 +27,7 @@ const PROVIDER_FILTERS = {
     label: "vip邮箱",
     domains: new Set(["vip.163.com", "vip.126.com", "vip.188.com"]),
   },
+  qq: { label: "QQ", domains: new Set(["qq.com", "foxmail.com"]) },
 };
 
 function matchesProviderFilter(account, providerFilter) {
@@ -69,6 +70,13 @@ function validateImportRecord(record, lineNumber) {
     normalized.flag = record.flag;
   } else if (typeof record.bound === "boolean") {
     normalized.flag = record.bound ? "red" : "";
+  }
+  if (typeof record.pinned === "boolean") {
+    normalized.pinned = record.pinned;
+  }
+  if (typeof record.pinnedAt === "string" && record.pinnedAt.trim()) {
+    normalized.pinnedAt = record.pinnedAt;
+    if (normalized.pinned === undefined) normalized.pinned = true;
   }
   return normalized;
 }
@@ -356,7 +364,23 @@ export function filterAccounts(accounts, {
   query = "",
 } = {}) {
   const needle = query.trim().toLocaleLowerCase();
-  return accounts.filter((account) => (
+  // Pinned mailboxes first (most recently pinned on top) within the
+  // current filter/search result; the rest keep their original order.
+  const ordered = accounts
+    .map((account, index) => ({ account, index }))
+    .sort((a, b) => {
+      const aPinned = a.account.pinnedAt || (a.account.pinned ? "" : null);
+      const bPinned = b.account.pinnedAt || (b.account.pinned ? "" : null);
+      if (aPinned !== null && bPinned !== null) {
+        return String(bPinned).localeCompare(String(aPinned))
+          || a.index - b.index;
+      }
+      if (aPinned !== null) return -1;
+      if (bPinned !== null) return 1;
+      return a.index - b.index;
+    })
+    .map(({ account }) => account);
+  return ordered.filter((account) => (
     (!flagFilter || accountFlag(account) === flagFilter)
     && (!boundOnly || account.bound || accountFlag(account))
     && (!invalidOnly || !account.tokenValid)
@@ -434,6 +458,12 @@ export async function updateBound({ api, state, id, bound }) {
 
 export async function updateFlag({ api, state, id, flag }) {
   const result = await api.patch(`/svc/accounts/${id}`, { flag });
+  await loadAccounts({ api, state });
+  return result;
+}
+
+export async function updatePinned({ api, state, id, pinned }) {
+  const result = await api.patch(`/svc/accounts/${id}`, { pinned });
   await loadAccounts({ api, state });
   return result;
 }
@@ -2146,6 +2176,13 @@ export function bootstrap(doc = document, api = new ApiClient()) {
         await run(
           () => updateFlag({ api, state, id, flag: nextFlag }),
           nextFlag ? `已标记${label}` : `已取消${label}标记`,
+        );
+        renderAccounts();
+      } else if (button.dataset.action === "toggle-pin") {
+        const pinned = !(account.pinned || account.pinnedAt);
+        await run(
+          () => updatePinned({ api, state, id, pinned }),
+          pinned ? "已置顶" : "已取消置顶",
         );
         renderAccounts();
       } else if (button.dataset.action === "toggle-bound") {

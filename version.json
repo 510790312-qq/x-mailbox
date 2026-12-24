@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-23g",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-39/x-mailbox-windows-setup-v46.exe",
-    "notes": "安卓：导航栏背景改真透明（去掉条带采样，胶囊中间只剩滑杆控制的深色衬，底下实时页面直接透出），不闪、背景透；胶囊/水滴保持 X配音版原样。PC 仍 v46。",
-    "size": 13382759,
-    "sha256": "168eef59c3125cb3879150306ca41db15b074ba241e9ba8c26920e4341f8d2d7"
+    "version": "2026-12-25a",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-40/x-mailbox-windows-setup-v47.exe",
+    "notes": "QQ邮箱筛选按钮（含foxmail）、置顶邮箱、安卓导航改名（账号/失效）、导航胶囊加宽、水滴改浅色玻璃。",
+    "size": 13380355,
+    "sha256": "8dbaa69e3f9ce839e363ded0e7ce5614d9b185581e9b2fe25676961c2a479219"
   },
   "android": {
-    "version": "1.6.31",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-39/x-mailbox-android-1.6.31.apk",
-    "notes": "安卓：导航栏背景改真透明（去掉条带采样，胶囊中间只剩滑杆控制的深色衬，底下实时页面直接透出），不闪、背景透；胶囊/水滴保持 X配音版原样。PC 仍 v46。",
+    "version": "1.6.32",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-40/x-mailbox-android-1.6.32.apk",
+    "notes": "QQ邮箱筛选按钮（含foxmail）、置顶邮箱、安卓导航改名（账号/失效）、导航胶囊加宽、水滴改浅色玻璃。",
     "size": 47154633,
-    "sha256": "7ded9bed167294cc67c541c8c3b953c8f992400fa5e70246cea0fe2618e972e7"
+    "sha256": "7ebf6dbe54f57e907079c6557686f73812fd12d6e0c5de1f2d87919515317791"
   }
 }

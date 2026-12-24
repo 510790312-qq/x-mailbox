@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -94,7 +95,7 @@ object NavState {
 }
 
 private val tabNames = listOf("all", "bound", "invalid", "2fa", "sms", "mine")
-private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "接码", "设置")
+private val tabLabels = listOf("账号", "已绑定", "失效", "2FA", "接码", "设置")
 
 private fun icon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply(block).build()
@@ -184,8 +185,17 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
         FloatingBottomBar(
+            // Wider capsule (freddy, 2026-12-25: 「导航栏宽度再大
+            // 一些」): was intrinsic width (6 x 54dp min + padding
+            // = ~332dp, centred, so margins grew on wider phones);
+            // now full width with 12dp side margins. 12dp still
+            // leaves room for the press magnification (capsule
+            // scales ~1.05, edge droplet 78/56) without clipping
+            // at the screen edge.
             modifier = Modifier.align(Alignment.BottomCenter)
-                .navigationBarsPadding().padding(bottom = 12.dp)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
                 .clickable(remember { MutableInteractionSource() }, null) {},
             selectedIndex = { NavState.selected },
             onSelected = { i ->

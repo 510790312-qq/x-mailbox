@@ -124,6 +124,8 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "verificationCode": "482913",
             "verificationCodeReceivedAt": "2026-07-13T07:30:00Z",
             "verificationCodeSender": None,
+            "pinned": False,
+            "pinnedAt": None,
         },
         {
             "id": 2,
@@ -136,6 +138,8 @@ def test_authenticated_account_list_returns_metadata_only(account_app):
             "verificationCode": None,
             "verificationCodeReceivedAt": None,
             "verificationCodeSender": None,
+            "pinned": False,
+            "pinnedAt": None,
         },
     ]
     rendered = response.get_data(as_text=True)
@@ -935,5 +939,129 @@ def test_sqlite_migration_turns_existing_bound_into_red_flag(tmp_path):
             "SELECT bound_flag FROM accounts ORDER BY id"
         ).fetchall()
         assert rows == [("",), ("",)]
+    finally:
+        connection.close()
+
+
+def test_patch_pinned_toggle_and_list_order(account_app):
+    app, repository, _ = account_app
+    client = app.test_client()
+    headers = _login_headers(client)
+
+    response = client.patch(
+        "/api/accounts/2", json={"pinned": True}, headers=headers
+    )
+    assert response.status_code == 200
+    assert response.get_json()["pinned"] is True
+    assert response.get_json()["pinnedAt"] == "2026-07-13T08:00:00Z"
+    assert repository.accounts[2].pinned_at == NOW
+    # Pinned account sorts first in the list.
+    emails = [a["email"] for a in client.get("/api/accounts").get_json()]
+    assert emails == ["second@example.test", "first@example.test"]
+
+    response = client.patch(
+        "/api/accounts/2", json={"pinned": False}, headers=headers
+    )
+    assert response.get_json()["pinned"] is False
+    assert response.get_json()["pinnedAt"] is None
+    emails = [a["email"] for a in client.get("/api/accounts").get_json()]
+    assert emails == ["first@example.test", "second@example.test"]
+
+    for payload in ({"pinned": "yes"}, {"pinned": True, "flag": "red"}):
+        response = client.patch(
+            "/api/accounts/2", json=payload, headers=headers
+        )
+        assert response.status_code == 400
+
+
+def test_import_and_export_preserve_pinned(account_app):
+    app, repository, _ = account_app
+    client = app.test_client()
+    headers = _login_headers(client)
+
+    response = client.post(
+        "/api/accounts/import",
+        json={"accounts": [
+            _account("pinned@example.test", pinned=True,
+                     pinnedAt="2026-07-10T08:00:00Z"),
+        ]},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    by_email = {a.email: a for a in repository.accounts.values()}
+    assert by_email["pinned@example.test"].pinned_at == datetime(
+        2026, 7, 10, 8, 0, tzinfo=UTC
+    )
+
+    # Re-import without pin state keeps it; pinned=false clears it.
+    client.post(
+        "/api/accounts/import",
+        json={"accounts": [_account("pinned@example.test")]},
+        headers=headers,
+    )
+    by_email = {a.email: a for a in repository.accounts.values()}
+    assert by_email["pinned@example.test"].pinned_at is not None
+    client.post(
+        "/api/accounts/import",
+        json={"accounts": [_account("pinned@example.test", pinned=False)]},
+        headers=headers,
+    )
+    by_email = {a.email: a for a in repository.accounts.values()}
+    assert by_email["pinned@example.test"].pinned_at is None
+
+
+def test_sqlite_pinned_migration_and_order(tmp_path):
+    path = tmp_path / "old.db"
+    connection = db.connect_database(f"sqlite:{path}")
+    try:
+        connection.execute(
+            """
+            CREATE TABLE accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                email_normalized TEXT NOT NULL UNIQUE,
+                password_ciphertext TEXT NOT NULL,
+                client_id TEXT NOT NULL,
+                refresh_token_ciphertext TEXT NOT NULL,
+                bound BOOLEAN NOT NULL DEFAULT FALSE,
+                bound_at TIMESTAMP,
+                token_valid BOOLEAN NOT NULL DEFAULT TRUE,
+                last_refresh_time TIMESTAMP,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO accounts (email, email_normalized,"
+            " password_ciphertext, client_id, refresh_token_ciphertext)"
+            " VALUES ('a@x.test', 'a@x.test', 'p', 'c', 't'),"
+            " ('b@x.test', 'b@x.test', 'p', 'c', 't'),"
+            " ('c@x.test', 'c@x.test', 'p', 'c', 't')"
+        )
+        connection.commit()
+        with db.transaction(connection):
+            db.execute_schema(connection, db.read_schema())
+        # Old rows migrate with pinned_at NULL (not pinned).
+        rows = connection.execute(
+            "SELECT pinned_at FROM accounts ORDER BY id"
+        ).fetchall()
+        assert rows == [(None,), (None,), (None,)]
+        connection.execute(
+            "UPDATE accounts SET pinned_at = '2026-07-13 08:00:00+00:00'"
+            " WHERE id = 2"
+        )
+        connection.execute(
+            "UPDATE accounts SET pinned_at = '2026-07-13 09:00:00+00:00'"
+            " WHERE id = 3"
+        )
+        connection.commit()
+        repository = PostgresAccountRepository(connection)
+        emails = [a.email for a in repository.list_accounts()]
+        # Most recently pinned first, then the rest in original order.
+        assert emails == ["c@x.test", "b@x.test", "a@x.test"]
+        assert repository.list_accounts()[0].pinned_at == datetime(
+            2026, 7, 13, 9, 0, tzinfo=UTC
+        )
     finally:
         connection.close()

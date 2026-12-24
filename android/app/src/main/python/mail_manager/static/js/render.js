@@ -90,8 +90,34 @@ export function renderAccountRow(
     "aria-label",
     `复制邮箱 ${String(account.email || "")}`,
   );
+  const pinned = Boolean(account.pinned || account.pinnedAt);
+  const pinButton = actionButton("toggle-pin", "", account.id);
+  pinButton.className = `pin-button${pinned ? " is-pinned" : ""}`;
+  const pinSvg = document.createElementNS(
+    "http://www.w3.org/2000/svg", "svg",
+  );
+  pinSvg.setAttribute("viewBox", "0 0 24 24");
+  pinSvg.setAttribute("width", "15");
+  pinSvg.setAttribute("height", "15");
+  pinSvg.setAttribute("aria-hidden", "true");
+  const pinPath = document.createElementNS(
+    "http://www.w3.org/2000/svg", "path",
+  );
+  pinPath.setAttribute(
+    "d",
+    "M14 3l7 7-3 1-4 6v3l-2 2-1-5-5 5-1.4-1.4 5-5-5-1 2-2h3l6-4 1-3z",
+  );
+  pinPath.setAttribute("fill", pinned ? "currentColor" : "none");
+  pinPath.setAttribute("stroke", "currentColor");
+  pinPath.setAttribute("stroke-width", "1.6");
+  pinPath.setAttribute("stroke-linejoin", "round");
+  pinSvg.append(pinPath);
+  pinButton.append(pinSvg);
+  pinButton.title = pinned ? "取消置顶" : "置顶邮箱";
+  pinButton.setAttribute("aria-label", pinButton.title);
+  pinButton.setAttribute("aria-pressed", String(pinned));
   const emailWrap = element("span", "account-email-wrap");
-  emailWrap.append(emailButton, copyEmailButton);
+  emailWrap.append(pinButton, emailButton, copyEmailButton);
   emailCell.append(emailWrap);
 
   const boundCell = document.createElement("td");

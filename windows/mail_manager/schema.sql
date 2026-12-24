@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     bound BOOLEAN NOT NULL DEFAULT FALSE,
     bound_at TIMESTAMP WITH TIME ZONE,
     bound_flag TEXT NOT NULL DEFAULT '',
+    pinned_at TIMESTAMP WITH TIME ZONE,
     token_valid BOOLEAN NOT NULL DEFAULT TRUE,
     verification_code_ciphertext TEXT,
     verification_code_received_at TIMESTAMP WITH TIME ZONE,
@@ -122,3 +123,8 @@ CREATE TABLE IF NOT EXISTS sms_entries (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (length(trim(phone)) > 0)
 );
+
+-- Pinned mailboxes (freddy, 2026-12-25): pinned_at NULL = not pinned;
+-- pinned rows sort first, most recently pinned on top.
+ALTER TABLE accounts
+    ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMP WITH TIME ZONE;

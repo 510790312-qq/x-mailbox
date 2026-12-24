@@ -14,6 +14,8 @@ function normalizeAccount(account) {
       : null,
     verificationCodeReceivedAt: account.verificationCodeReceivedAt || null,
     verificationCodeSender: account.verificationCodeSender || null,
+    pinned: Boolean(account.pinned || account.pinnedAt),
+    pinnedAt: account.pinnedAt || null,
   };
 }
 

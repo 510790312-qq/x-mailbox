@@ -38,7 +38,7 @@ _BOOL_COLUMNS = {"bound", "token_valid"}
 _DATETIME_COLUMNS = {
     "last_refresh_time", "bound_at", "expires_at", "locked_until",
     "refresh_lease_expires_at", "created_at", "updated_at",
-    "verification_code_received_at",
+    "verification_code_received_at", "pinned_at",
 }
 
 

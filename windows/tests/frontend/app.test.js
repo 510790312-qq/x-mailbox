@@ -300,3 +300,22 @@ test("filterAccounts supports bound and invalid navigation filters", () => {
   expect(filterAccounts(accounts, { flagFilter: "green", query: "126" })
     .map((a) => a.email)).toEqual(["c@126.com"]);
 });
+
+test("filterAccounts puts pinned first, newest pin on top, within filters", () => {
+  const accounts = [
+    { email: "a@qq.com", bound: false, flag: "", tokenValid: true },
+    { email: "b@qq.com", bound: false, flag: "", tokenValid: true,
+      pinned: true, pinnedAt: "2026-07-13T08:00:00Z" },
+    { email: "c@163.com", bound: false, flag: "", tokenValid: true,
+      pinned: true, pinnedAt: "2026-07-13T09:00:00Z" },
+    { email: "d@qq.com", bound: false, flag: "", tokenValid: true },
+  ];
+  expect(filterAccounts(accounts).map((a) => a.email)).toEqual([
+    "c@163.com", "b@qq.com", "a@qq.com", "d@qq.com",
+  ]);
+  // Within the QQ provider filter the pinned QQ mailbox leads.
+  expect(filterAccounts(accounts, { providerFilter: "qq" })
+    .map((a) => a.email)).toEqual(["b@qq.com", "a@qq.com", "d@qq.com"]);
+  expect(filterAccounts(accounts, { query: "qq" }).map((a) => a.email))
+    .toEqual(["b@qq.com", "a@qq.com", "d@qq.com"]);
+});

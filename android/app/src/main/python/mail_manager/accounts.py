@@ -29,10 +29,10 @@ from mail_manager.models import (
 BATCH_DELETE_LIMIT = 1000
 EXPORT_BATCH_SIZE = 100
 _IMPORT_FIELDS = frozenset({"email", "password", "clientId", "refreshToken"})
-_OPTIONAL_IMPORT_FIELDS = frozenset({"clientSecret", "recoveryEmail", "flag", "bound"})
+_OPTIONAL_IMPORT_FIELDS = frozenset({"clientSecret", "recoveryEmail", "flag", "bound", "pinned", "pinnedAt"})
 FLAG_VALUES = frozenset({"", "red", "green"})
 IMAP_CLIENT_ID = "imap-password"
-_UPDATE_FIELDS = frozenset({"bound", "token_valid", "flag"})
+_UPDATE_FIELDS = frozenset({"bound", "token_valid", "flag", "pinned"})
 
 
 class InvalidAccountPayload(ValueError):
@@ -118,9 +118,9 @@ class PostgresAccountRepository:
                 SELECT id, email, last_refresh_time, bound, bound_at, token_valid,
                        verification_code_ciphertext,
                        verification_code_received_at,
-                       verification_code_sender, bound_flag
+                       verification_code_sender, bound_flag, pinned_at
                 FROM accounts
-                ORDER BY id
+                ORDER BY pinned_at DESC NULLS LAST, id
                 """
             ).fetchall()
         return [_metadata_from_row(row) for row in rows]
@@ -185,6 +185,21 @@ class PostgresAccountRepository:
                         (flag, bool(flag), bool(flag),
                          account.email_normalized),
                     )
+                pinned = getattr(account, "pinned", None)
+                if pinned is not None:
+                    # Import specified pin state; unspecified keeps existing.
+                    connection.execute(
+                        """
+                        UPDATE accounts
+                        SET pinned_at = %s
+                        WHERE email_normalized = %s
+                        """,
+                        (
+                            (getattr(account, "pinned_at", None)
+                             or datetime.now(UTC)) if pinned else None,
+                            account.email_normalized,
+                        ),
+                    )
         return len(pending)
 
     def get_credentials(self, account_id: int) -> EncryptedCredentials | None:
@@ -216,7 +231,8 @@ class PostgresAccountRepository:
                        COUNT(*) OVER() AS total_count,
                        client_secret_ciphertext,
                        recovery_email,
-                       bound_flag
+                       bound_flag,
+                       pinned_at
                 FROM accounts
                 ORDER BY id
                 LIMIT %s
@@ -239,10 +255,10 @@ class PostgresAccountRepository:
             try:
                 # Prime cleanup before returning without exposing a data item.
                 yield
-                yield EncryptedCredentials(*first[:4], first[5] if len(first) > 5 else None, first[6] if len(first) > 6 else None, first[7] if len(first) > 7 and first[7] else "")
+                yield EncryptedCredentials(*first[:4], first[5] if len(first) > 5 else None, first[6] if len(first) > 6 else None, first[7] if len(first) > 7 and first[7] else "", first[8] if len(first) > 8 else None)
                 while rows := cursor.fetchmany(batch_size):
                     for row in rows:
-                        yield EncryptedCredentials(*row[:4], row[5] if len(row) > 5 else None, row[6] if len(row) > 6 else None, row[7] if len(row) > 7 and row[7] else "")
+                        yield EncryptedCredentials(*row[:4], row[5] if len(row) > 5 else None, row[6] if len(row) > 6 else None, row[7] if len(row) > 7 and row[7] else "", row[8] if len(row) > 8 else None)
             except BaseException:
                 error_info = sys.exc_info()
                 raise
@@ -280,6 +296,9 @@ class PostgresAccountRepository:
             parameters.extend(
                 (bound, now if bound else None, "red" if bound else "")
             )
+        if "pinned" in changes:
+            assignments.append("pinned_at = %s")
+            parameters.append(now if changes["pinned"] else None)
         if "token_valid" in changes:
             assignments.append("token_valid = %s")
             parameters.append(changes["token_valid"])
@@ -293,7 +312,7 @@ class PostgresAccountRepository:
             RETURNING id, email, last_refresh_time, bound, bound_at, token_valid,
                       verification_code_ciphertext,
                       verification_code_received_at,
-                      verification_code_sender, bound_flag
+                      verification_code_sender, bound_flag, pinned_at
         """
         with db.transaction(self._connection()) as connection:
             row = connection.execute(statement, tuple(parameters)).fetchone()
@@ -366,6 +385,8 @@ class AccountsService:
                 ),
                 recovery_email=account.get("recoveryEmail") or None,
                 bound_flag=account.get("flag"),
+                pinned=account.get("pinned"),
+                pinned_at=_parse_pinned_at(account.get("pinnedAt")),
             )
             for account in accounts
         ]
@@ -391,6 +412,12 @@ class AccountsService:
             if flag not in FLAG_VALUES:
                 raise InvalidAccountPayload
             changes: dict[str, object] = {"flag": flag}
+        elif (
+            isinstance(payload, dict)
+            and set(payload) == {"pinned"}
+            and type(payload["pinned"]) is bool
+        ):
+            changes = {"pinned": payload["pinned"]}
         elif (
             isinstance(payload, dict)
             and set(payload) == {"bound"}
@@ -435,6 +462,7 @@ class AccountsService:
             ),
             recovery_email=getattr(credentials, "recovery_email", None),
             bound_flag=getattr(credentials, "bound_flag", "") or "",
+            pinned_at=getattr(credentials, "pinned_at", None),
         )
 
 
@@ -467,7 +495,21 @@ def _metadata_from_row(row: Sequence[object]) -> AccountMetadata:
         verification_code_sender=row[8] if len(row) > 8 else None,
         bound_flag=(row[9] if len(row) > 9 and row[9] else
                     ("red" if bound else "")),
+        pinned_at=(
+            _as_utc(row[10]) if len(row) > 10 and row[10] is not None
+            else None
+        ),
     )
+
+
+def _parse_pinned_at(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return _as_utc(parsed)
 
 
 def _serialize_timestamp(value: datetime | None) -> str | None:
@@ -492,6 +534,10 @@ def _serialize_metadata(account: AccountMetadata) -> dict[str, object]:
         ),
         "verificationCodeSender": getattr(
             account, "verification_code_sender", None
+        ),
+        "pinned": getattr(account, "pinned_at", None) is not None,
+        "pinnedAt": _serialize_timestamp(
+            getattr(account, "pinned_at", None)
         ),
     }
 
@@ -529,6 +575,16 @@ def _validate_import_payload(payload: object, limit: int) -> list[dict[str, str]
             raise InvalidAccountPayload
         if "bound" in account and type(account["bound"]) is not bool:
             raise InvalidAccountPayload
+        if "pinned" in account and type(account["pinned"]) is not bool:
+            raise InvalidAccountPayload
+        if "pinnedAt" in account and (
+            not isinstance(account["pinnedAt"], str)
+            or len(account["pinnedAt"]) > 64
+            or _parse_pinned_at(account["pinnedAt"]) is None
+        ):
+            raise InvalidAccountPayload
+        if "pinnedAt" in account and "pinned" not in account:
+            account["pinned"] = True
         if "flag" not in account and account.get("bound"):
             account["flag"] = "red"
         elif "flag" not in account and "bound" in account:
@@ -633,6 +689,11 @@ def export_accounts():
                     record_payload["recoveryEmail"] = record.recovery_email
                 if getattr(record, "bound_flag", ""):
                     record_payload["flag"] = record.bound_flag
+                if getattr(record, "pinned_at", None) is not None:
+                    record_payload["pinned"] = True
+                    record_payload["pinnedAt"] = _serialize_timestamp(
+                        record.pinned_at
+                    )
                 yield json.dumps(record_payload, ensure_ascii=False) + "\n"
         finally:
             credentials.close()

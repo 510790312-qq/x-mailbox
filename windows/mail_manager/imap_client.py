@@ -30,6 +30,7 @@ IMAP_HOSTS = {
     "icloud.com": "imap.mail.me.com",
     "me.com": "imap.mail.me.com",
     "qq.com": "imap.qq.com",
+    "foxmail.com": "imap.qq.com",
     "163.com": "imap.163.com",
     "126.com": "imap.126.com",
     "yeah.net": "imap.yeah.net",

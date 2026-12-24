@@ -31,6 +31,10 @@ def test_imap_host_mapping():
     assert should_use_gmail_web_fallback("a@workspace.example.com")
     assert not should_use_gmail_web_fallback("a@163.com")
     assert not should_use_gmail_web_fallback("a@qq.com")
+    # QQ mailboxes (qq.com / foxmail.com) use IMAP with an auth code.
+    assert imap_host_for("a@qq.com") == "imap.qq.com"
+    assert imap_host_for("a@foxmail.com") == "imap.qq.com"
+    assert not should_use_gmail_web_fallback("a@foxmail.com")
 
 
 RAW_MESSAGE = (

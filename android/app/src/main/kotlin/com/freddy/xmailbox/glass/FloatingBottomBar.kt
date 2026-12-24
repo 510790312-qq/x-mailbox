@@ -367,7 +367,16 @@ fun FloatingBottomBar(
                                     )
                                 },
                                 highlight = { baseHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
-                                onDrawSurface = { drawRect(containerColor) },
+                                // Transparent, not containerColor:
+                                // this invisible row exists only so
+                                // the droplet can refract the tinted
+                                // tab icons; painting the dark
+                                // container (#17171A) here made the
+                                // droplet sample dark and render
+                                // black over the transparent capsule
+                                // (freddy, 2026-12-25: 「现在的水滴是
+                                // 黑色的。颜色不对」).
+                                onDrawSurface = { drawRect(Color.Transparent) },
                             )
                         } else {
                             Modifier
@@ -427,16 +436,26 @@ fun FloatingBottomBar(
                                 onDrawSurface = {
                                     val progress =
                                         if (isBlurEnabled) dampedDragAnimation.pressProgress else 0f
+                                    // Light glass droplet (freddy,
+                                    // 2026-12-25): translucent white
+                                    // with a theme-accent tint, never
+                                    // black. The bodle-voice original
+                                    // drew White 0.1 over a backdrop
+                                    // of real page content; here the
+                                    // capsule middle is truly
+                                    // transparent, so 0.1 white over
+                                    // the dark container tint read as
+                                    // a black droplet. 0.34 white +
+                                    // 0.10 accent keeps it light glass
+                                    // in both page modes, easing to
+                                    // ~0.22 white while pressed so the
+                                    // refraction shows through.
                                     drawRect(
-                                        color = if (isInLightTheme) {
-                                            Color.Black.copy(0.1f)
-                                        } else {
-                                            Color.White.copy(0.1f)
-                                        },
-                                        alpha = 1f - progress,
+                                        color = Color.White.copy(0.34f),
+                                        alpha = 1f - 0.35f * progress,
                                     )
                                     drawRect(
-                                        Color.Black.copy(alpha = 0.03f * progress),
+                                        accentColor.copy(alpha = 0.10f),
                                     )
                                 },
                             )

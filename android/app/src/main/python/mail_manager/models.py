@@ -19,6 +19,7 @@ class AccountMetadata:
     verification_code_received_at: datetime | None = None
     verification_code_sender: str | None = None
     bound_flag: str = ""
+    pinned_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class RevealedCredentials:
     client_secret: str | None = field(default=None, repr=False)
     recovery_email: str | None = None
     bound_flag: str = ""
+    pinned_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,9 @@ class EncryptedAccount:
     recovery_email: str | None = None
     # None = import did not specify a flag; keep any existing mark.
     bound_flag: str | None = None
+    # None = import did not specify pin state; keep existing.
+    pinned: bool | None = None
+    pinned_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +59,7 @@ class EncryptedCredentials:
     client_secret_ciphertext: str | None = field(default=None, repr=False)
     recovery_email: str | None = None
     bound_flag: str = ""
+    pinned_at: datetime | None = None
 
 
 @dataclass(frozen=True)

@@ -1641,3 +1641,27 @@ body.has-bottom-nav .mail-dialog {
 body.dark .flag-button { background: transparent; border-color: transparent; }
 body.dark .flag-button.flag-red.is-marked { color: #ff7a6e; }
 body.dark .flag-button.flag-green.is-marked { color: #3ecf8e; }
+
+/* Pin toggle (freddy, 2026-12-25): small pin before the email,
+   hollow grey when unpinned, solid theme color when pinned. */
+.pin-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #98a29c;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-button:hover { color: var(--leaf); background: rgb(23 98 74 / 10%); }
+.pin-button.is-pinned { color: var(--leaf); }
+body.dark .pin-button { color: #7d8a82; }
+body.dark .pin-button.is-pinned { color: var(--leaf); }
+body.dark .pin-button:hover { background: rgb(255 255 255 / 8%); }

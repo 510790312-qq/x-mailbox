@@ -17,12 +17,15 @@ test("2FA search filters by account and issuer", () => {
   expect(filterTwofaEntries(entries, "zzz")).toEqual([]);
 });
 
-test("bottom nav has 2FA between 令牌失效 and 设置, view is separate", async () => {
+test("bottom nav has 2FA between 失效 and 设置, view is separate", async () => {
   const html = await fs.readFile(
     path.resolve("mail_manager/static/index.html"), "utf8");
   const navOrder = [...html.matchAll(/data-nav="([^"]+)"/g)]
     .map((match) => match[1]);
   expect(navOrder).toEqual(["all", "bound", "invalid", "2fa", "sms", "mine"]);
+  const navLabels = [...html.matchAll(/data-nav="[^"]+"[\s\S]*?<span>([^<]+)<\/span>/g)]
+    .map((match) => match[1]);
+  expect(navLabels).toEqual(["账号", "已绑定", "失效", "2FA", "接码", "设置"]);
   expect(html).toContain('id="twofa-view"');
   expect(html).toContain('id="twofa-import-text"');
   expect(html).toContain('id="open-twofa"');

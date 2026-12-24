@@ -72,6 +72,10 @@ class FakeApi extends EventTarget {
         account.flag = body.flag;
         account.bound = Boolean(body.flag);
       }
+      if (account && typeof body?.pinned === "boolean") {
+        account.pinned = body.pinned;
+        account.pinnedAt = body.pinned ? "2026-07-13T08:00:00Z" : null;
+      }
       return { ...account };
     });
     this.delete = vi.fn();
@@ -210,6 +214,7 @@ test("provider buttons in total card filter accounts by mailbox type", async () 
   api.accounts = [
     "a@outlook.com", "b@hotmail.com", "c@163.com", "d@126.com",
     "e@yeah.net", "f@188.com", "g@vip.163.com", "h@gmail.com",
+    "i@qq.com", "j@foxmail.com",
   ].map((email, index) => ({
     id: index + 1, email, bound: false, tokenValid: true,
   }));
@@ -219,8 +224,9 @@ test("provider buttons in total card filter accounts by mailbox type", async () 
   const button = (key) => document.querySelector(
     `[data-provider-filter="${key}"]`,
   );
-  expect(emails()).toHaveLength(8);
+  expect(emails()).toHaveLength(10);
   expect(button("outlook").textContent).toContain("Outlook 2");
+  expect(button("qq").textContent).toContain("QQ 2");
   expect(button("163").textContent).toContain("163 1");
   expect(button("vip").textContent).toContain("vip邮箱 1");
 
@@ -236,16 +242,22 @@ test("provider buttons in total card filter accounts by mailbox type", async () 
   expect(emails()).toEqual(["g@vip.163.com"]);
 
   button("vip").click();
-  expect(emails()).toHaveLength(8);
+  expect(emails()).toHaveLength(10);
 
   button("outlook").click();
   expect(emails()).toEqual(["a@outlook.com", "b@hotmail.com"]);
 
+  button("qq").click();
+  expect(emails()).toEqual(["i@qq.com", "j@foxmail.com"]);
+  expect(button("qq").getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector("#app-status").textContent)
+    .toContain("只显示 QQ 邮箱（2 个）");
+
   const showAll = document.querySelector("#show-all-accounts");
-  expect(showAll.textContent).toContain("显示全部 8");
+  expect(showAll.textContent).toContain("显示全部 10");
   expect(showAll.getAttribute("aria-pressed")).toBe("false");
   showAll.click();
-  expect(emails()).toHaveLength(8);
+  expect(emails()).toHaveLength(10);
   expect(button("outlook").getAttribute("aria-pressed")).toBe("false");
   expect(showAll.getAttribute("aria-pressed")).toBe("true");
   expect(document.querySelector("#app-status").textContent)
@@ -882,4 +894,55 @@ test("clicking mail-view top email copies only the prefix", async () => {
   } finally {
     delete globalThis.AndroidClipboard;
   }
+});
+
+test("pin button pins account to top and toggles off", async () => {
+  const api = new FakeApi();
+  api.accounts = [
+    { id: 7, email: "first@example.com", bound: false, flag: "",
+      tokenValid: true },
+    { id: 8, email: "second@example.com", bound: false, flag: "",
+      tokenValid: true },
+    { id: 9, email: "third@qq.com", bound: false, flag: "",
+      tokenValid: true },
+  ];
+  await loadPage(api);
+  const emails = () => [...document.querySelectorAll(".account-email-link")]
+    .map((node) => node.textContent);
+  expect(emails()).toEqual([
+    "first@example.com", "second@example.com", "third@qq.com",
+  ]);
+
+  const thirdRow = [...document.querySelectorAll("#account-rows tr")]
+    .find((row) => row.textContent.includes("third@qq.com"));
+  const pin = thirdRow.querySelector('[data-action="toggle-pin"]');
+  expect(pin.classList.contains("is-pinned")).toBe(false);
+  pin.click();
+  await vi.waitFor(() => {
+    expect(api.patch).toHaveBeenCalledWith(
+      "/svc/accounts/9", { pinned: true },
+    );
+  });
+  await vi.waitFor(() => {
+    expect(emails()[0]).toBe("third@qq.com");
+  });
+  const pinnedRow = [...document.querySelectorAll("#account-rows tr")]
+    .find((row) => row.textContent.includes("third@qq.com"));
+  expect(pinnedRow.querySelector('[data-action="toggle-pin"]')
+    .classList.contains("is-pinned")).toBe(true);
+  // Pin click must not open the mail dialog.
+  expect(document.querySelector("#mail-dialog").hasAttribute("open"))
+    .toBe(false);
+
+  pinnedRow.querySelector('[data-action="toggle-pin"]').click();
+  await vi.waitFor(() => {
+    expect(api.patch).toHaveBeenCalledWith(
+      "/svc/accounts/9", { pinned: false },
+    );
+  });
+  await vi.waitFor(() => {
+    expect(emails()).toEqual([
+      "first@example.com", "second@example.com", "third@qq.com",
+    ]);
+  });
 });
