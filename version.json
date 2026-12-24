@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-23g",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-33/x-mailbox-windows-setup-v46.exe",
-    "notes": "安卓：导航栏背景改透明中间+玻璃外描边（中间透、底下内容直接看得见，只有外圈描边有水滴玻璃折射感；透明度滑杆控制中间透度，拉满最透）；删除全部快照背景代码，不再灰块/重影/闪烁。PC 仍 v46。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-34/x-mailbox-windows-setup-v46.exe",
+    "notes": "安卓 1.6.26：导航栏改宿主自建胶囊，中间透明（透明度滑杆控制极淡衬底，拉满全透）、只有外描边一圈玻璃亮边、选中水滴滑动按压放大；去掉 MicMask 容器（其写死深色容器+对空 backdrop 着色器采样渲染成不透明黑，1.6.25 黑色胶囊的根因）。PC 仍 v46。",
     "size": 13382759,
     "sha256": "168eef59c3125cb3879150306ca41db15b074ba241e9ba8c26920e4341f8d2d7"
   },
   "android": {
-    "version": "1.6.25",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-33/x-mailbox-android-1.6.25.apk",
-    "notes": "安卓：导航栏背景改透明中间+玻璃外描边（中间透、底下内容直接看得见，只有外圈描边有水滴玻璃折射感；透明度滑杆控制中间透度，拉满最透）；删除全部快照背景代码，不再灰块/重影/闪烁。PC 仍 v46。",
+    "version": "1.6.26",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-34/x-mailbox-android-1.6.26.apk",
+    "notes": "安卓 1.6.26：导航栏改宿主自建胶囊，中间透明（透明度滑杆控制极淡衬底，拉满全透）、只有外描边一圈玻璃亮边、选中水滴滑动按压放大；去掉 MicMask 容器（其写死深色容器+对空 backdrop 着色器采样渲染成不透明黑，1.6.25 黑色胶囊的根因）。PC 仍 v46。",
     "size": 48121347,
-    "sha256": "26a7449c9bf4175bf1cae942ea15b6def12b92e83072ccfbc43ac54a972daaff"
+    "sha256": "d03c4df8d3276015df20f16b32fa534a77106735382e34866662110f50b30188"
   }
 }
