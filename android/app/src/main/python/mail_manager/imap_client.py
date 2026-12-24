@@ -266,8 +266,16 @@ class ImapClient:
             stage = "fetch"
             messages = []
             fetch_failures = 0
+            # One FETCH for the whole page instead of a round trip per
+            # message: serial per-message fetches were the main reason
+            # opening a mailbox felt delayed (up to 100 round trips).
+            raw_by_id = self._fetch_batch(connection, ids, host, username)
             for message_id in ids:
-                raw = self._fetch_raw(connection, message_id, host, username)
+                raw = raw_by_id.get(message_id)
+                if raw is None:
+                    raw = self._fetch_raw(
+                        connection, message_id, host, username
+                    )
                 if raw is None:
                     fetch_failures += 1
                     continue
@@ -315,6 +323,54 @@ class ImapClient:
                 connection.logout()
             except Exception:
                 pass
+
+    @staticmethod
+    def _fetch_batch(connection, ids, host, username):
+        """Fetch all ids in one FETCH command; {} to fall back per-id.
+
+        Response tuples come back in mailbox order; map them onto the
+        requested ids by the sequence number in each tuple header when
+        present, else by position. Any failure returns {} and the
+        caller retries message by message (previous behaviour).
+        """
+        if len(ids) < 2:
+            return {}
+        message_set = b",".join(ids).decode("ascii", "replace")
+        for query in (
+            f"(BODY.PEEK[]<0.{_MAX_MESSAGE_BYTES}>)",
+            "(BODY.PEEK[])",
+        ):
+            try:
+                status, fetched = connection.fetch(message_set, query)
+            except (imaplib.IMAP4.error, OSError) as error:
+                print(
+                    f"IMAP 批量拉取失败 {username} ({host}) "
+                    f"count={len(ids)} query={query}: "
+                    f"{_error_detail(error)}",
+                    flush=True,
+                )
+                continue
+            if status != "OK" or not fetched:
+                continue
+            raws = [
+                part for part in fetched
+                if isinstance(part, tuple) and len(part) > 1
+                and isinstance(part[1], (bytes, bytearray)) and part[1]
+            ]
+            if not raws:
+                continue
+            by_id = {}
+            for position, part in enumerate(raws):
+                header = part[0] if isinstance(part[0], bytes) else b""
+                seq = header.split(b" ", 1)[0]
+                message_id = seq if seq in ids else (
+                    ids[position] if position < len(ids) else None
+                )
+                if message_id is not None:
+                    by_id[message_id] = bytes(part[1])
+            if by_id:
+                return by_id
+        return {}
 
     @staticmethod
     def _fetch_raw(connection, message_id, host, username):

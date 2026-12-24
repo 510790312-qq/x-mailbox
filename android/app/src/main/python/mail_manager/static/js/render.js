@@ -249,6 +249,17 @@ export function renderMailList(parent, messages) {
 }
 
 
+export function renderMailNotice(parent, text, tone = "") {
+  parent.replaceChildren();
+  const notice = element(
+    "p",
+    tone === "error" ? "empty-state mail-load-error" : "empty-state",
+    text,
+  );
+  parent.append(notice);
+}
+
+
 export function renderMailDetail(parent, message) {
   parent.replaceChildren();
   if (!message) {

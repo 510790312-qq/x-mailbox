@@ -946,3 +946,79 @@ test("pin button pins account to top and toggles off", async () => {
     ]);
   });
 });
+
+
+test("pinned reorder: clicking second row opens that account's own mail, failure clears stale mail", async () => {
+  const api = new FakeApi();
+  api.accounts = [
+    {
+      id: 7, email: "first@example.com", bound: false, tokenValid: true,
+      lastRefreshTime: null, verificationCode: null,
+    },
+    {
+      id: 8, email: "pinned@qq.com", bound: false, tokenValid: true,
+      lastRefreshTime: null, verificationCode: null,
+      pinned: true, pinnedAt: "2026-12-25T00:00:00Z",
+    },
+  ];
+  api.post = vi.fn(async (path, body) => {
+    const match = path.match(/^\/svc\/accounts\/(\d+)\/refresh-mail$/);
+    if (match) {
+      const id = Number(match[1]);
+      return {
+        id, verificationCode: null, verificationCodeReceivedAt: null,
+        verificationCodeSender: null, lastRefreshTime: null,
+        tokenValid: true,
+        messages: [{
+          id: `m${id}`, subject: `mail-of-${id}`,
+          sender: "sender@example.com", date: "2026-12-25T00:00:00Z",
+          bodyPreview: "hi", html: "<p>hi</p>",
+        }],
+      };
+    }
+    throw new Error(`unexpected POST ${path}`);
+  });
+  await loadPage(api);
+
+  // Pinned account (8) renders first; second row is account 7.
+  const mailButtons = [...document.querySelectorAll('[data-action="mail"]')];
+  expect(mailButtons.map((b) => b.dataset.accountId)).toEqual(["8", "7"]);
+  mailButtons[1].click();
+  await vi.waitFor(() => {
+    expect(document.querySelector(".mail-subject")?.textContent)
+      .toBe("mail-of-7");
+  });
+  expect(api.post).toHaveBeenCalledWith("/svc/accounts/7/refresh-mail", {
+    includeMessages: true,
+  });
+  expect(document.querySelector("#mail-account").textContent)
+    .toBe("first@example.com");
+  expect(document.querySelector('[data-folder="inbox"]')
+    .classList.contains("is-active-folder")).toBe(true);
+
+  // Next open fails: previous account's mail must not stay on screen,
+  // and the error must show inside the dialog, not a blank list.
+  document.querySelector('[data-close-dialog="#mail-dialog"]').click();
+  api.post = vi.fn(async () => {
+    throw new Error("QQ邮箱收件失败：请确认已开启IMAP并使用16位授权码");
+  });
+  document.querySelectorAll('[data-action="mail"]')[0].click();
+  await vi.waitFor(() => {
+    expect(document.querySelector("#mail-list").textContent)
+      .toContain("邮件载入失败");
+  });
+  expect(document.querySelector("#mail-list").textContent)
+    .toContain("16位授权码");
+  expect(document.querySelector("#mail-list").textContent)
+    .not.toContain("mail-of-7");
+});
+
+
+test("opening an empty mailbox shows an explicit empty state", async () => {
+  const api = await loadPage();
+  document.querySelector('[data-action="mail"]').click();
+  await vi.waitFor(() => {
+    expect(document.querySelector("#mail-list").textContent)
+      .toContain("该文件夹暂无邮件");
+  });
+});

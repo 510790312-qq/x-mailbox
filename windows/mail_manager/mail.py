@@ -52,6 +52,10 @@ from mail_manager.models import (
 MAX_ACCOUNT_ID = (1 << 63) - 1
 MAX_BATCH_SIZE = 20
 MAX_MAIL_RESULTS = 100
+# Opening a mailbox / refreshing fetches the newest 50 (dialog pages
+# 20 at a time): half the download of the old 100, one Graph page,
+# still far more than the newest verification code needs.
+MAIL_REFRESH_RESULTS = 50
 MAX_KEYWORD_LENGTH = 128
 RANDOM_CANDIDATE_LIMIT = 5
 BOUND_MESSAGE_LIMIT = 100
@@ -712,7 +716,19 @@ class MailService:
                     set_valid(account_id, True)
                 except Exception:
                     pass
-        return [_serialize_message(_normalize_message(item)) for item in raw_messages]
+        messages = [
+            _serialize_message(_normalize_message(item))
+            for item in raw_messages
+        ]
+        # Newest first regardless of provider ordering (IMAP sequence,
+        # Gmail stub order, Graph orderby), so the dialog top matches
+        # the real mailbox's latest mail. Unparseable dates sink last.
+        epoch = datetime.min.replace(tzinfo=UTC)
+        messages.sort(
+            key=lambda item: _parse_message_datetime(item.get("date")) or epoch,
+            reverse=True,
+        )
+        return messages
 
     def refresh_mail(
         self, account_id: int, *, include_messages: bool = False
@@ -725,7 +741,7 @@ class MailService:
         """
         if type(include_messages) is not bool:
             raise InvalidMailPayload
-        messages = self.list_mail(account_id, "inbox", MAX_MAIL_RESULTS)
+        messages = self.list_mail(account_id, "inbox", MAIL_REFRESH_RESULTS)
         code, received_at, sender = _latest_verification_code(messages)
         refreshed_at = self._record_mail_refresh(
             account_id, code, received_at, sender)

@@ -1665,3 +1665,14 @@ body.dark .flag-button.flag-green.is-marked { color: #3ecf8e; }
 body.dark .pin-button { color: #7d8a82; }
 body.dark .pin-button.is-pinned { color: var(--leaf); }
 body.dark .pin-button:hover { background: rgb(255 255 255 / 8%); }
+
+/* Mail dialog load states (2026-12-25): loading/error shown inside
+   the dialog; active folder tab highlighted so inbox vs junk is
+   unambiguous. */
+.mail-load-error { color: #b3261e; }
+body.dark .mail-load-error { color: #ff8a80; }
+.folder-tabs .is-active-folder {
+  background: var(--leaf);
+  color: #fff;
+  border-color: var(--leaf);
+}

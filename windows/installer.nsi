@@ -4,7 +4,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2026-12-25b"
+  !define VERSION "2026-12-25c"
 !endif
 !ifndef OUTFILE
   !define OUTFILE "x-mailbox-windows-setup.exe"

@@ -17,7 +17,7 @@
 `./build-android.sh`（工具链在 `~/workspace/android-build`：JDK 17、
 Android SDK 35、Gradle 8.13、本地 Maven 仓库、签名 keystore）。
 产物：`app/build/outputs/apk/release/app-release.apk`，
-包名 `com.freddy.xmailbox`，minSdk 24，仅 arm64-v8a（1.6.33 起去掉 x86_64 瘦身约 15MB，x86 设备/模拟器装不了）。
+包名 `com.freddy.xmailbox`，minSdk 24，仅 arm64-v8a（1.6.34 起去掉 x86_64 瘦身约 15MB，x86 设备/模拟器装不了）。
 
 ## 底部导航
 

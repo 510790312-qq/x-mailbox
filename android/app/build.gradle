@@ -11,8 +11,8 @@ android {
         applicationId "com.freddy.xmailbox"
         minSdk 24
         targetSdk 35
-        versionCode 40
-        versionName "1.6.33"
+        versionCode 41
+        versionName "1.6.34"
         ndk {
             // arm64 only: x86_64 (emulator) native libs + Chaquopy
             // stdlib/requirements added ~15MB to the APK. freddy's

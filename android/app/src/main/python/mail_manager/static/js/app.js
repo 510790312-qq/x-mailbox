@@ -4,6 +4,7 @@ import {
   renderAccountRows,
   renderMailDetail,
   renderMailList,
+  renderMailNotice,
   setStatus,
 } from "./render.js";
 import { createState } from "./state.js";
@@ -1677,12 +1678,36 @@ export function bootstrap(doc = document, api = new ApiClient()) {
     mailNext.disabled = pagination.page >= pagination.totalPages;
   }
 
+  function syncFolderTabs() {
+    doc.querySelectorAll("[data-folder]").forEach((button) => {
+      const active = button.dataset.folder === activeFolder;
+      button.classList.toggle("is-active-folder", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function showMailLoading() {
+    // Clear the previous account/folder's mail immediately: leaving it
+    // on screen while loading (or after a failure) made the dialog
+    // show another mailbox's mail, or a blank list on first open.
+    mailMessages = [];
+    mailPage = 1;
+    renderMailNotice(mailList, "正在载入邮件…");
+    renderMailNotice(mailDetail, "正在载入邮件…");
+    mailPageLabel.textContent = "1 / 1";
+    mailPrevious.disabled = true;
+    mailNext.disabled = true;
+    syncFolderTabs();
+  }
+
   async function refreshMail() {
     const requestVersion = ++mailRequestVersion;
     const requestEpoch = authEpoch;
     const accountId = activeAccountId;
     const folder = activeFolder;
+    showMailLoading();
     let messages;
+    try {
     if (folder === "inbox") {
       const result = await api.post(
         `/svc/accounts/${accountId}/refresh-mail`,
@@ -1708,6 +1733,20 @@ export function bootstrap(doc = document, api = new ApiClient()) {
       if (requestVersion !== mailRequestVersion || requestEpoch !== authEpoch) {
         return false;
       }
+    }
+    } catch (error) {
+      if (requestVersion === mailRequestVersion
+          && requestEpoch === authEpoch) {
+        // Error inside the dialog, not only in the toast behind it:
+        // a failed load must never look like an empty mailbox.
+        renderMailNotice(
+          mailList,
+          `邮件载入失败：${errorMessage(error)}`,
+          "error",
+        );
+        renderMailNotice(mailDetail, "请关闭后重试，或点刷新邮件再打开。");
+      }
+      throw error;
     }
     mailMessages = messages;
     mailPage = 1;

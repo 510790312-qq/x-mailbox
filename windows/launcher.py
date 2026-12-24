@@ -151,7 +151,7 @@ def main() -> None:
         "TRUST_PROXY": "false",
         "XIAOPINGGUO_DATA_DIR": str(DATA_DIR),
         "XIAOPINGGUO_PLATFORM": "windows",
-        "XIAOPINGGUO_VERSION": "2026-12-25b",
+        "XIAOPINGGUO_VERSION": "2026-12-25c",
         "XIAOPINGGUO_ALLOW_SHUTDOWN": "1",
     })
 
@@ -183,7 +183,7 @@ def main() -> None:
         raise SystemExit(1) from error
 
     print("=" * 56)
-    print("  X邮箱已启动（免密版 2026-12-25b）")
+    print("  X邮箱已启动（免密版 2026-12-25c）")
     print(f"  地址：{url}")
     print("  无需密码，打开即可直接查看（仅本机可访问）")
     print("  导入账号：点「导入账号」，直接粘贴表格数据即可")

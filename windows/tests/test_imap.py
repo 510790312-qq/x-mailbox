@@ -66,6 +66,7 @@ class FakeImapConnection:
     partial_fetch_error = None  # raise only for BODY.PEEK[]<0.N>
     fetch_error = None
     raw_message = None
+    search_ids = None
 
     def __init__(self, host, port, ssl_context=None, timeout=None):
         if FakeImapConnection.connect_error:
@@ -117,7 +118,7 @@ class FakeImapConnection:
             raise imaplib.IMAP4.error("SEARCH illegal in state " + self.state)
         if FakeImapConnection.search_error:
             raise imaplib.IMAP4.error(FakeImapConnection.search_error)
-        return "OK", [b"1"]
+        return "OK", [FakeImapConnection.search_ids or b"1"]
 
     def fetch(self, message_id, query):
         self.commands.append(("fetch", message_id, query))
@@ -126,6 +127,14 @@ class FakeImapConnection:
         if "<0." in query and FakeImapConnection.partial_fetch_error:
             raise imaplib.IMAP4.error(FakeImapConnection.partial_fetch_error)
         raw = FakeImapConnection.raw_message or RAW_MESSAGE
+        if isinstance(message_id, str) and "," in message_id:
+            tuples = []
+            for seq in message_id.split(","):
+                body = RAW_MESSAGE.replace(
+                    b"123456", f"10000{seq}".encode()[-6:]
+                )
+                tuples.append((f"{seq} (BODY[] {{123}}".encode(), body))
+            return "OK", [*tuples, b")"]
         return "OK", [(b"1 (BODY[] {123}", raw), b")"]
 
     def logout(self):
@@ -137,7 +146,7 @@ def fake_imap(monkeypatch):
     FakeImapConnection.instances = []
     for attr in ("login_error", "connect_error", "select_error",
                  "examine_error", "search_error", "partial_fetch_error",
-                 "fetch_error", "raw_message"):
+                 "fetch_error", "raw_message", "search_ids"):
         setattr(FakeImapConnection, attr, None)
     monkeypatch.setattr(imap_client.imaplib, "IMAP4_SSL", FakeImapConnection)
     return FakeImapConnection
@@ -268,3 +277,19 @@ def test_normalize_unknown_charset_header():
     )
     assert message["subject"] == "hello"
     assert "123456" in message["bodyPreview"]
+
+
+def test_batch_fetch_is_one_round_trip_for_many_messages(fake_imap):
+    # Opening a mailbox used to FETCH serially, one round trip per
+    # message; now the whole page is one FETCH command.
+    fake_imap.search_ids = b"1 2 3 4 5"
+    messages = ImapClient().list_messages(
+        "a@qq.com\0abcdefghijklmnop\0", "inbox", 20
+    )
+    fetches = [c for c in fake_imap.instances[0].commands if c[0] == "fetch"]
+    assert len(fetches) == 1
+    assert fetches[0][1] == "5,4,3,2,1"
+    assert len(messages) == 5
+    # Newest (highest sequence) first, each mapped to its own body.
+    assert "100005" in messages[0]["bodyPreview"]
+    assert "100001" in messages[-1]["bodyPreview"]
