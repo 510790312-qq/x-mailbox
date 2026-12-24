@@ -10,6 +10,17 @@ BUILD_DIR="${ANDROID_BUILD_DIR:-$HOME/workspace/android-build}"
 APP_SRC="${X_MAILBOX_PC_SRC:-$PROJECT_DIR/../windows/mail_manager}"
 PY_DIR="$PROJECT_DIR/app/src/main/python"
 
+# Guard: the version the app reports (android_main.py XIAOPINGGUO_VERSION,
+# shown in settings and used by update check) must equal build.gradle
+# versionName. 1.6.27 shipped reporting 1.6.26, so it looked like the
+# upgrade never happened and update check looped.
+ANDROID_VERSION="$(sed -nE 's/.*versionName "([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$PROJECT_DIR/app/build.gradle" | head -n 1)"
+REPORTED_VERSION="$(sed -nE 's/.*"XIAOPINGGUO_VERSION": "([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' "$PY_DIR/android_main.py" | head -n 1)"
+if [ -z "$ANDROID_VERSION" ] || [ "$ANDROID_VERSION" != "$REPORTED_VERSION" ]; then
+  echo "版本不一致: build.gradle versionName=$ANDROID_VERSION android_main.py XIAOPINGGUO_VERSION=$REPORTED_VERSION" >&2
+  exit 1
+fi
+
 # Sync the current backend/frontend into the app (clean, no caches/data).
 if [ "$APP_SRC" != "$PY_DIR/mail_manager" ]; then
   rm -rf "$PY_DIR/mail_manager"
@@ -19,7 +30,8 @@ fi
 find "$PY_DIR/mail_manager" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$PY_DIR/mail_manager" -name '*.pyc' -delete
 # Android version marker in the UI.
-sed -i -E 's/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 1.6.27（2026-12-23g）/' \
+PC_VERSION="$(sed -nE 's/.*"XIAOPINGGUO_VERSION": "([0-9]{4}-[0-9]{2}-[0-9]{2}[a-z])".*/\1/p' "$(dirname "$APP_SRC")/launcher.py" 2>/dev/null | head -n 1)"
+sed -i -E "s/版本 [0-9]{4}-[0-9]{2}-[0-9]{2}[a-z]/安卓版 $ANDROID_VERSION（${PC_VERSION:-2026-12-23g}）/" \
   "$PY_DIR/mail_manager/static/index.html"
 
 export JAVA_HOME="$BUILD_DIR/jdk"

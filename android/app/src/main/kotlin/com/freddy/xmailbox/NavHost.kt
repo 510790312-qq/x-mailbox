@@ -1,5 +1,7 @@
 package com.freddy.xmailbox
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.webkit.WebView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,16 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -39,14 +43,22 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBar
 import com.taocrypt.micmask.ui2.glass.FloatingBottomBarItem
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 
 /**
- * Host for MicMask's FloatingBottomBar (copied under
- * com.taocrypt.micmask.ui2.glass, GPL-3.0; one minimal local
- * diff in that file, documented there, keeps the droplet
- * press magnification when no backdrop is supplied).
+ * Host for MicMask's FloatingBottomBar (copied verbatim under
+ * com.taocrypt.micmask.ui2.glass, GPL-3.0). Capsule and droplet
+ * glass are MicMask's, unmodified (freddy, 2026-12-24:
+ * 「按安卓 1.6.25这个版本改。我只要导航栏改。不要改水滴玻璃」
+ * and 「不是外描边。是边缘改成水滴玻璃的折射」). The host
+ * only feeds the component's backdrop with the real page
+ * content under the bar so its own lens shader refracts at
+ * the capsule edge while the middle stays see-through.
  */
 object NavState {
     var alphaPercent by mutableIntStateOf(75)
@@ -66,23 +78,13 @@ object NavState {
 }
 
 /**
- * Middle tint alpha under the bar for the settings
- * transparency slider (30..100, default 75), per freddy's
- * design (2026-12-23): 「就导航背景外描边跟水滴玻璃一样有
- * 折射就可以了中间就是透的」-- the capsule middle is
- * transparent, only the outer rim carries the glass edge.
- * Slider full (100) = middle fully clear, no host tint;
- * slider low (30) = a light solid backing (0.28) for
- * readability; default 75 keeps just 0.10 so page text under
- * the bar stays clearly visible through the component's own
- * 0.4-alpha dark container. Never a grey block again.
+ * Backdrop content alpha for the settings transparency
+ * slider (30..100, default 75): fuller slider = page content
+ * under the capsule shows through clearer; lower = content
+ * fades toward the page background colour (more solid bar).
  */
-internal fun navMiddleTintAlpha(alphaPercent: Int): Float =
-    ((100 - alphaPercent.coerceIn(30, 100)) / 70f) * 0.28f
-
-/** Rim strength follows the slider: fuller = clearer glass edge. */
-internal fun navRimAlpha(alphaPercent: Int): Float =
-    0.55f + 0.45f * ((alphaPercent.coerceIn(30, 100) - 30) / 70f)
+internal fun navBackdropAlpha(alphaPercent: Int): Float =
+    0.45f + 0.55f * ((alphaPercent.coerceIn(30, 100) - 30) / 70f)
 
 private val tabNames = listOf("all", "bound", "invalid", "2fa", "sms", "mine")
 private val tabLabels = listOf("全部账号", "已绑定", "令牌失效", "2FA", "接码", "设置")
@@ -156,114 +158,134 @@ private val tabIcons = listOf(mailIcon, shieldIcon, keyIcon, lockIcon, smsIcon, 
 
 @Composable
 fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
-    // Host theme override (1.6.27): freddy wants the MicMask
-    // capsule back exactly, only the middle transparent with
-    // a glass rim -- 「胶囊恢复 MicMask 的，只改中间透明、
-    // 描边折射」. The component paints its container from
-    // colorScheme.surfaceContainer (0.4 alpha in liquid mode,
-    // opaque otherwise, no transparent-container parameter),
-    // so the host theme sets surfaceContainer = Transparent:
-    // the container paint contributes nothing and the real
-    // page shows through the capsule middle. background stays
-    // dark so the component keeps its dark-glass choices
-    // (white droplet surface, shadow strength); primary is
-    // freddy's theme colour for the droplet accent. Tab
-    // content is white by default, selected = theme colour.
+    // Host theme only: primary = freddy's theme colour (droplet
+    // accent / selected tab), background dark so the component
+    // keeps its dark-glass choices, surfaceContainer a dark
+    // neutral -- the component paints it at 0.4 alpha over the
+    // backdrop content, the MicMask dark-glass tint. The
+    // capsule middle is see-through because the backdrop is
+    // the real page (below), not an empty layer: feeding an
+    // empty transparent backdrop made the shader render the
+    // capsule solid black (1.6.25), and a host-drawn rim line
+    // is not what freddy asked for -- the edge refraction must
+    // come from the component's own lens shader bending the
+    // content under the capsule edge.
     val colors = remember(NavState.themeColor) {
         darkColorScheme(
             primary = NavState.themeColor,
             background = Color(0xFF121212),
-            surfaceContainer = Color.Transparent,
+            surfaceContainer = Color(0xFF1C1C1E),
         )
     }
     MiuixTheme(colors = colors) {
-        // Transparent middle + glass rim, MicMask capsule
-        // restored (1.6.27). Why 1.6.25 was solid black: the
-        // host fed the component an empty transparent backdrop
-        // layer, and its drawBackdrop shader (vibrancy + blur
-        // + lens) sampling that transparent-black layer
-        // rendered opaque black over the whole capsule, plus
-        // the 0.4-alpha dark container on top. 1.6.26's
-        // host-built capsule was rejected by freddy
-        // (「胶囊不要改啊这个还不如上一版」), so the capsule
-        // is MicMask's again, unchanged in shape/droplet/
-        // animation, and only the middle paint is removed:
-        //
-        // 1. Theme surfaceContainer = Transparent (above), so
-        //    the container colour paints nothing.
-        // 2. backdrop = null (below), so the component never
-        //    enters its drawBackdrop shader path -- no shader
-        //    sampling an empty layer into opaque black, no
-        //    page capture, no flicker/lag/ghost text. The
-        //    droplet keeps its slide/press magnification via
-        //    a minimal documented diff in FloatingBottomBar
-        //    (scale applied in the no-backdrop branch, same
-        //    formulas as its shader layerBlock).
-        //
-        // The real WebView page behind the overlay shows
-        // through the capsule middle directly; the glass look
-        // is the rim drawn over the capsule edge below plus
-        // the component's own droplet/highlight. The
-        // transparency slider controls the faint middle tint
-        // under the bar and the rim strength.
         var barOffset by remember { mutableStateOf(Offset.Zero) }
         var barSize by remember { mutableStateOf(Size.Zero) }
+        // Real page content under the bar, fed to the component
+        // as its backdrop. MicMask's native hosting records the
+        // whole content layer (1.6.9, whose liquid-glass look
+        // freddy approved), but recording the WebView every
+        // frame flickered the whole page. Host-side compromise:
+        // Draw only the strip under the capsule (plus
+        // 48dp around it for the lens to sample), only when the
+        // page scrolled or every ~0.7s, double-buffered so the
+        // bitmap on screen is never mutated in place. The page
+        // itself is never recorded, so no flicker/lag; the
+        // component lens refracts this real content at the
+        // capsule edge and the middle shows it through.
+        var backdropBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+        var backdropOffset by remember { mutableStateOf(IntOffset.Zero) }
+        var backdropDrawSize by remember { mutableStateOf(IntSize.Zero) }
+        val buffers = remember { arrayOfNulls<Bitmap>(2) }
+        var bufferIndex by remember { mutableIntStateOf(0) }
+        val pageDirty = remember { AtomicBoolean(true) }
+        val density = LocalDensity.current
+        val backdrop = rememberLayerBackdrop { drawContent() }
+        LaunchedEffect(Unit) {
+            var lastCapture = 0L
+            while (true) {
+                delay(90)
+                val now = System.currentTimeMillis()
+                if (barSize.width <= 0f || webView.width <= 0) continue
+                if (!pageDirty.get() && backdropBitmap != null &&
+                    now - lastCapture < 700) continue
+                pageDirty.set(false)
+                lastCapture = now
+                val pad = with(density) { 48.dp.roundToPx() }
+                val left = (barOffset.x.toInt() - pad).coerceAtLeast(0)
+                val top = (barOffset.y.toInt() - pad).coerceAtLeast(0)
+                val right = (barOffset.x.toInt() +
+                    barSize.width.toInt() + pad).coerceAtMost(webView.width)
+                val bottom = (barOffset.y.toInt() +
+                    barSize.height.toInt() + pad).coerceAtMost(webView.height)
+                if (right <= left || bottom <= top) continue
+                bufferIndex = 1 - bufferIndex
+                var bmp = buffers[bufferIndex]
+                if (bmp == null || bmp.width != right - left ||
+                    bmp.height != bottom - top) {
+                    bmp = Bitmap.createBitmap(
+                        right - left, bottom - top,
+                        Bitmap.Config.ARGB_8888)
+                    buffers[bufferIndex] = bmp
+                }
+                // webView.draw into a strip-sized canvas (the
+                // capture route that worked on freddy's phone in
+                // 1.6.10; PixelCopy has no View overload and a
+                // Window capture would include the capsule
+                // itself). Synchronous but strip-only and
+                // throttled above; double-buffered swap.
+                val canvas = Canvas(bmp)
+                canvas.translate(-left.toFloat(), -top.toFloat())
+                webView.draw(canvas)
+                backdropOffset = IntOffset(left, top)
+                backdropDrawSize = IntSize(right - left, bottom - top)
+                backdropBitmap = bmp.asImageBitmap()
+            }
+        }
         // No statusBarsPadding here: MainActivity's root View
         // already pads for the status bar, so adding it again in
         // Compose double-counted the inset and left a large blank
         // band above the hero poster (freddy, 2026-12-23).
         Box(Modifier.fillMaxSize()) {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize(),
-            )
-            // Faint middle tint under the bar footprint
-            // (slider-controlled, see navMiddleTintAlpha).
-            // Above the WebView, below the bar; no pointer
-            // input so touches pass through outside the bar.
-            Canvas(Modifier.fillMaxSize()) {
-                if (barSize.width > 0f && barSize.height > 0f) {
-                    drawRoundRect(
-                        color = Color.Black,
-                        topLeft = barOffset,
-                        size = barSize,
-                        cornerRadius = CornerRadius(
-                            barSize.height / 2f, barSize.height / 2f),
-                        alpha = navMiddleTintAlpha(
-                            NavState.alphaPercent) +
-                            if (NavState.liquid) 0f else 0.18f,
-                    )
+            // Backdrop layer: page background colour (so the
+            // shader never samples transparency into black
+            // before the first capture) plus the captured strip
+            // at its real position, aligned 1:1 with the page.
+            // Behind the WebView; only the component samples it.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRect(
+                        if (NavState.dark) Color(0xFF111111)
+                        else Color.White)
+                    backdropBitmap?.let { image ->
+                        drawImage(
+                            image,
+                            dstOffset = backdropOffset,
+                            dstSize = backdropDrawSize,
+                            alpha = navBackdropAlpha(
+                                NavState.alphaPercent),
+                        )
+                    }
                 }
             }
-            // Hosted exactly the way MicMask hosts it (and the
-            // way 1.6.9 did, the version freddy approved):
-            // BottomCenter + navigationBarsPadding + 12dp bottom.
-            //
-            // Why the pressed droplet kept clipping on
-            // 1.6.11-1.6.19 despite ever-larger stage/padding:
-            // the host wrapped the bar in
-            // Modifier.graphicsLayer { alpha = ... } for the
-            // transparency slider. An alpha graphics layer is an
-            // offscreen buffer sized exactly to the bar, so the
-            // press magnification (droplet 1.39x, bar itself
-            // scaling up) was cut off at the bar's own bounds on
-            // all four sides -- left droplet edge and right bar
-            // end truncated in freddy's 1.6.19 screenshot -- no
-            // matter how much padding surrounded it, because the
-            // padding was outside the layer. clip=false cannot
-            // help: drawing outside an offscreen buffer has
-            // nowhere to land.
-            //
-            // Fix, host layer only: no graphicsLayer and no
-            // stage/padding around the bar at all, so the
-            // magnified droplet and scaled bar draw freely over
-            // the page like in MicMask. Transparency slider
-            // drives the middle tint + rim strength (above /
-            // below), visibly changing how transparent the
-            // capsule middle is without touching the bar's
-            // drawing bounds.
-            // Capsule/droplet/animation are MicMask's;
-            // only the middle paint is removed (above).
+            AndroidView(
+                factory = {
+                    webView.setOnScrollChangeListener { _, _, _, _, _ ->
+                        pageDirty.set(true)
+                    }
+                    webView
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Hosted exactly the way MicMask hosts it:
+            // BottomCenter + navigationBarsPadding + 12dp bottom,
+            // no graphicsLayer/stage around the bar (an alpha
+            // offscreen layer clipped the press magnification
+            // at the bar bounds, 1.6.11-1.6.19). Capsule,
+            // droplet, lens refraction are the component's.
             FloatingBottomBar(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -278,6 +300,7 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             (pos - barOffset).getDistance() > 0.5f) {
                             barOffset = pos
                             barSize = size
+                            pageDirty.set(true)
                         }
                     }
                     .clickable(
@@ -289,16 +312,11 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                     NavState.selected = i
                     onSelect(tabNames[i])
                 },
-                // null backdrop: no shader sampling an
-                // empty layer into opaque black (above).
-                backdrop = null,
+                backdrop = backdrop,
                 onReselect = { onSelect(tabNames[NavState.selected]) },
                 tabsCount = tabNames.size,
                 isBlurEnabled = NavState.liquid,
-                // Frosted mode is a thicker host tint
-                // (below), not textureBlur over an empty
-                // backdrop, which would paint dark again.
-                isGaussianBlurEnabled = false,
+                isGaussianBlurEnabled = !NavState.liquid,
             ) {
                 tabLabels.forEachIndexed { i, label ->
                     FloatingBottomBarItem(
@@ -312,10 +330,9 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             NavState.themeColor
                         else Color.White
                         // Soft dark shadow copy behind the icon
-                        // and text shadow below: the capsule
-                        // middle is transparent now, so white
-                        // labels need this to stay readable over
-                        // a white page without a grey backing.
+                        // and text shadow below: white labels stay
+                        // readable over light page content showing
+                        // through the capsule middle.
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 tabIcons[i], null,
@@ -344,65 +361,6 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
                             overflow = TextOverflow.Visible,
                         )
                     }
-                }
-            }
-            // Glass rim over the capsule edge: bright specular
-            // top edge, faint sides, light bottom edge, plus a
-            // fainter inner line -- the liquid-glass rim freddy
-            // asked for, while the middle stays transparent.
-            // Drawn over the bar's perimeter only (icons/labels
-            // are inset, untouched); no pointer input.
-            Canvas(Modifier.fillMaxSize()) {
-                if (barSize.width > 0f && barSize.height > 0f) {
-                    val rim = navRimAlpha(NavState.alphaPercent)
-                    val radius = barSize.height / 2f
-                    val strokePx = 1.6f * density
-                    // Soft drop shadow under the capsule.
-                    drawRoundRect(
-                        color = Color.Black,
-                        topLeft = barOffset + Offset(0f, 3f * density),
-                        size = barSize,
-                        cornerRadius = CornerRadius(radius, radius),
-                        alpha = 0.16f,
-                        style = Stroke(width = 3f * density),
-                    )
-                    // Outer rim: vertical light gradient.
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.95f * rim),
-                                Color.White.copy(alpha = 0.35f * rim),
-                                Color.White.copy(alpha = 0.18f * rim),
-                                Color.White.copy(alpha = 0.55f * rim),
-                            ),
-                            startY = barOffset.y,
-                            endY = barOffset.y + barSize.height,
-                        ),
-                        topLeft = barOffset,
-                        size = barSize,
-                        cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(width = strokePx),
-                    )
-                    // Inner rim line, fainter, for glass depth.
-                    val inset = strokePx * 1.4f
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.40f * rim),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.18f * rim),
-                            ),
-                            startY = barOffset.y,
-                            endY = barOffset.y + barSize.height,
-                        ),
-                        topLeft = barOffset + Offset(inset, inset),
-                        size = Size(
-                            barSize.width - inset * 2,
-                            barSize.height - inset * 2),
-                        cornerRadius = CornerRadius(
-                            radius - inset, radius - inset),
-                        style = Stroke(width = strokePx * 0.7f),
-                    )
                 }
             }
         }

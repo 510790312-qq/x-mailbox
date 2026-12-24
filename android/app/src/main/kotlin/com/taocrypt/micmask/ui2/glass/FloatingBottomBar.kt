@@ -1,12 +1,4 @@
 // Based on the compose-miuix-ui/miuix example (Apache-2.0), itself adapted from Kyant0/AndroidLiquidGlass (Apache-2.0); ported via Miuzarte/ScrcpyForAndroid (Apache-2.0).
-// Local modification (X邮箱 1.6.27, minimal): when backdrop == null the
-// drawBackdrop shader path is skipped (sampling an empty transparent
-// backdrop rendered the capsule opaque black on device), so the bar and
-// droplet press magnification that the shader layerBlock applied is
-// applied here via graphicsLayer with the same formulas. Capsule shape,
-// droplet slide/animation and all other drawing are unchanged; the
-// transparent middle comes from the host theme (surfaceContainer =
-// Transparent), not from changes to container painting here.
 package com.taocrypt.micmask.ui2.glass
 
 import androidx.compose.animation.core.Animatable
@@ -310,23 +302,7 @@ fun FloatingBottomBar(
                     val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
                     tabWidthPx = contentWidthPx / tabsCount
                 }
-                .graphicsLayer {
-                    translationX = panelOffset
-                    // Local diff: without a backdrop there is no
-                    // drawBackdrop layerBlock to scale the bar on
-                    // press; apply the same scale here.
-                    if (isBlurEnabled && backdrop == null &&
-                        totalWidthPx > 0f) {
-                        val progress = dampedDragAnimation.pressProgress
-                        val scale = lerp(
-                            1f,
-                            1f + 16f.dp.toPx() / totalWidthPx,
-                            progress,
-                        )
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                }
+                .graphicsLayer { translationX = panelOffset }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -491,22 +467,7 @@ fun FloatingBottomBar(
                                 },
                             )
                         } else {
-                            // Local diff: same droplet magnification
-                            // the drawBackdrop layerBlock applied,
-                            // for the no-backdrop path.
                             Modifier
-                                .graphicsLayer {
-                                    if (isBlurEnabled) {
-                                        scaleX = dampedDragAnimation.scaleX
-                                        scaleY = dampedDragAnimation.scaleY
-                                        val velocity =
-                                            dampedDragAnimation.velocity / 10f
-                                        scaleX /= 1f - (velocity * 0.75f)
-                                            .fastCoerceIn(-0.2f, 0.2f)
-                                        scaleY *= 1f - (velocity * 0.25f)
-                                            .fastCoerceIn(-0.2f, 0.2f)
-                                    }
-                                }
                                 .clip(pillShape)
                                 .background(accentColor.copy(alpha = 0.15f), pillShape)
                         },

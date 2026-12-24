@@ -227,3 +227,33 @@ def test_android_shell_implements_file_chooser_and_native_scan():
     scan = main_activity.with_name("ScanActivity.java")
     assert scan.exists()
     assert "com.google.zxing" in scan.read_text(encoding="utf-8")
+
+
+def test_android_reported_version_matches_version_name():
+    """In-app reported version must equal APK versionName.
+
+    1.6.27 shipped with android_main.py still reporting 1.6.26, so
+    settings showed the old version after upgrading and update check
+    looped. Guard every hardcoded copy.
+    """
+    import re
+
+    import pytest
+
+    candidates = [
+        Path("../x-mailbox-android"),
+        Path("../../android"),
+        Path.home() / "workspace/x-mailbox-android",
+    ]
+    android = next((c for c in candidates if (c / "app/build.gradle").exists()), None)
+    if android is None:
+        pytest.skip("android project not present")
+    gradle = (android / "app/build.gradle").read_text(encoding="utf-8")
+    main_py = (android / "app/src/main/python/android_main.py").read_text(
+        encoding="utf-8"
+    )
+    version_name = re.search(r'versionName\s+"([^"]+)"', gradle).group(1)
+    reported = re.search(r'"XIAOPINGGUO_VERSION":\s*"([^"]+)"', main_py).group(1)
+    assert reported == version_name
+    build_sh = (android / "build-android.sh").read_text(encoding="utf-8")
+    assert "版本不一致" in build_sh  # build-time guard stays in place
