@@ -27,6 +27,7 @@ from mail_manager.gmail import GmailClient, is_gmail_account
 from mail_manager.gmail_web import GmailWebClient
 from mail_manager.imap_client import (
     NETEASE_HOSTS,
+    QQ_HOSTS,
     ImapClient,
     ImapLoginFailed,
     is_netease_email,
@@ -1361,6 +1362,13 @@ def _error_response(error):
         detail = error.detail.casefold()
         if getattr(error, "host", "") == "netease-web":
             message = f"网易邮箱收件失败：{error.detail[:160]}"
+        elif getattr(error, "host", "") in QQ_HOSTS:
+            message = (
+                "QQ邮箱收件失败：请确认已在QQ邮箱网页版开启IMAP服务，"
+                "并使用生成的16位授权码导入（不是QQ密码）"
+            )
+            if error.detail:
+                message += f"；服务器返回：{error.detail[:120]}"
         elif getattr(error, "host", "") in NETEASE_HOSTS or "unsafe login" in detail:
             message = (
                 "网易邮箱收件失败：授权码错误或 IMAP 未开启，"
@@ -1388,7 +1396,15 @@ def _error_response(error):
             response.headers["Retry-After"] = str(error.retry_after)
         return response
     if isinstance(error, UpstreamUnavailable):
-        return jsonify(error="upstream unavailable"), 503
+        # IMAP client raises ready-to-show Chinese messages; anything
+        # else stays sanitized behind a generic Chinese message so a
+        # refresh failure never reads "internal server error" or leaks
+        # internal English detail.
+        detail = str(error)
+        if detail.startswith(("连接", "QQ邮箱", "网易邮箱", "谷歌邮箱",
+                              "Outlook邮箱", "邮箱")) and "失败" in detail:
+            return jsonify(error=detail[:160]), 503
+        return jsonify(error="连接邮箱服务器失败，请稍后重试"), 503
     if isinstance(error, UpstreamProtocolError):
         return jsonify(error="invalid upstream response"), 502
     raise error

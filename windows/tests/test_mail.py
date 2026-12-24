@@ -1129,3 +1129,34 @@ def test_netease_web_failure_marks_credential_invalid():
     with pytest.raises(ImapLoginFailed):
         service.list_mail(1, "inbox", 10)
     assert repository.accounts[1].token_valid is False
+
+
+def test_qq_imap_failure_maps_to_chinese_guidance_not_500():
+    from flask import Flask
+
+    from mail_manager.imap_client import ImapLoginFailed
+    from mail_manager.mail import _error_response
+
+    app = Flask(__name__)
+    with app.app_context():
+        response, status = _error_response(
+            ImapLoginFailed("LOGIN Login failed", "imap.qq.com")
+        )
+        assert status == 409
+        error = response.get_json()["error"]
+        assert "开启IMAP" in error
+        assert "16位授权码" in error
+        assert "不是QQ密码" in error
+        assert "internal server error" not in error
+
+        response, status = _error_response(
+            graph.UpstreamUnavailable("连接QQ邮箱服务器失败，请稍后重试")
+        )
+        assert status == 503
+        assert response.get_json()["error"] == "连接QQ邮箱服务器失败，请稍后重试"
+
+        response, status = _error_response(
+            graph.UpstreamUnavailable("internal-secret-detail")
+        )
+        assert status == 503
+        assert "secret" not in response.get_data(as_text=True)

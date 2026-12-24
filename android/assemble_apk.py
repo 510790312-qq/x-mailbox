@@ -57,7 +57,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Dependency jars from the Gradle-resolved runtime classpath
-    # (Compose + miuix for the MicMask liquid-glass nav bar).
+    # (Compose + Kyant backdrop for the bodle-voice liquid-glass nav).
     dep_jars = []
     dep_native = []  # (arcname, bytes) .so from AARs
     deps_dir = WORK / "deps"
@@ -76,7 +76,10 @@ def main():
                         out.write_bytes(z.read("classes.jar"))
                         dep_jars.append(out)
                     for name in names:
-                        if name.startswith("jni/") and name.endswith(".so"):
+                        # arm64 only (see abiFilters in build.gradle):
+                        # skip x86/x86_64/armeabi native libs from AARs.
+                        if (name.startswith("jni/arm64-v8a/")
+                                and name.endswith(".so")):
                             dep_native.append(
                                 ("lib/" + name[len("jni/"):], z.read(name)))
             elif path.suffix == ".jar":
@@ -91,7 +94,7 @@ def main():
     dep_jars = unique_jars
     dep_cp = ":".join(str(j) for j in dep_jars)
 
-    # Compile Kotlin (MicMask glass nav + host) with the Compose plugin.
+    # Compile Kotlin (bodle-voice glass nav + host) with the Compose plugin.
     kotlin_sources = sorted(
         (PROJECT / "app/src/main/kotlin").rglob("*.kt"))
     if kotlin_sources:
@@ -126,7 +129,7 @@ def main():
     with zipfile.ZipFile(R_JAR) as z:
         z.extractall(classes)
 
-    # Dex (includes Chaquopy Java runtime + Compose/miuix classes).
+    # Dex (includes Chaquopy Java runtime + Compose/backdrop classes).
     run([
         JAVA, "-Xmx2g", "-cp", BT / "lib/d8.jar", "com.android.tools.r8.D8",
         "--release", "--min-api", "24", "--lib", ANDROID_JAR,
@@ -156,6 +159,8 @@ def main():
                     arc = "assets/" + path.relative_to(assets_root).as_posix()
                     apk.write(path, arc, compress_type=zipfile.ZIP_DEFLATED)
         for so in sorted(JNI_DIR.rglob("*.so")):
+            if so.parent.name != "arm64-v8a":
+                continue
             arc = "lib/" + so.relative_to(JNI_DIR).as_posix()
             apk.write(so, arc, compress_type=zipfile.ZIP_STORED)
         seen_native = set()

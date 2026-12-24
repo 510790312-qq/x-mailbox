@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-25a",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-40/x-mailbox-windows-setup-v47.exe",
-    "notes": "QQ邮箱筛选按钮（含foxmail）、置顶邮箱、安卓导航改名（账号/失效）、导航胶囊加宽、水滴改浅色玻璃。",
-    "size": 13380355,
-    "sha256": "8dbaa69e3f9ce839e363ded0e7ce5614d9b185581e9b2fe25676961c2a479219"
+    "version": "2026-12-25b",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-41/x-mailbox-windows-setup-v48.exe",
+    "notes": "QQ邮箱刷新修复：QQ发送IMAP ID握手，服务器拒绝/未知字符集邮件不再报internal server error，改中文提示（开启IMAP+16位授权码）。瘦身：安卓去掉x86_64仅arm64，47.2MB→31.6MB；PC去掉预编译缓存与无用标准库模块，13.4MB→12.6MB。",
+    "size": 12621793,
+    "sha256": "57328bf46a84d1659bde13acc2feb8bf23191742f790eed2014a66d4aa2dda8b"
   },
   "android": {
-    "version": "1.6.32",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-40/x-mailbox-android-1.6.32.apk",
-    "notes": "QQ邮箱筛选按钮（含foxmail）、置顶邮箱、安卓导航改名（账号/失效）、导航胶囊加宽、水滴改浅色玻璃。",
-    "size": 47154633,
-    "sha256": "7ebf6dbe54f57e907079c6557686f73812fd12d6e0c5de1f2d87919515317791"
+    "version": "1.6.33",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-41/x-mailbox-android-1.6.33.apk",
+    "notes": "QQ邮箱刷新修复：QQ发送IMAP ID握手，服务器拒绝/未知字符集邮件不再报internal server error，改中文提示（开启IMAP+16位授权码）。瘦身：安卓去掉x86_64仅arm64，47.2MB→31.6MB；PC去掉预编译缓存与无用标准库模块，13.4MB→12.6MB。",
+    "size": 31587528,
+    "sha256": "4503320a082592c7f0db3314b0827cd0eb22609302b00631c4b63a7b20787a82"
   }
 }

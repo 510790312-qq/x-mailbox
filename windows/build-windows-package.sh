@@ -40,6 +40,31 @@ python3 -m pip install --quiet --target "$PKG_DIR/python/Lib/site-packages" \
   --abi cp312 --only-binary=:all: \
   "flask>=3.1,<4" "waitress>=3" "cryptography" "requests"
 
+# Slim: pip pre-compiles __pycache__ (~5MB raw) into site-packages and
+# the embeddable zip ships a signature catalog; neither is needed at
+# runtime (Python recompiles .pyc on first run, or runs from .py).
+find "$PKG_DIR/python/Lib/site-packages" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+rm -f "$PKG_DIR/python/python.cat" "$PKG_DIR/python/_msi.pyd" \
+  "$PKG_DIR/python/winsound.pyd" "$PKG_DIR/python/_wmi.pyd"
+rm -rf "$PKG_DIR/python/Lib/site-packages/certifi/tests"
+# Drop stdlib modules nothing in the app or its dependencies imports
+# (checked by grep: only werkzeug's debug helper lazily imports pydoc
+# itself, which stays; its topic data goes).
+PKG_DIR="$PKG_DIR" python3 - <<'PYEOF'
+import os, zipfile
+from pathlib import Path
+stdlib = Path(os.environ["PKG_DIR"]) / "python/python312.zip"
+drop = ("lib2to3/", "pydoc_data/", "unittest/", "xmlrpc/",
+        "doctest.pyc", "msilib/", "mailbox.pyc")
+tmp = stdlib.with_suffix(".zip.tmp")
+with zipfile.ZipFile(stdlib) as src, zipfile.ZipFile(
+        tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+    for item in src.infolist():
+        if not item.filename.startswith(drop):
+            dst.writestr(item, src.read(item.filename))
+tmp.replace(stdlib)
+PYEOF
+
 # 3. App code (modified: Outlook REST + SQLite + smart table import)
 cp -r "$HOME/workspace/xiaopingguo/mail_manager" "$PKG_DIR/app/"
 cp "$HOME/workspace/xiaopingguo/launcher.py" "$PKG_DIR/app/"
