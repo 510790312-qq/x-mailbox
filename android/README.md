@@ -21,16 +21,16 @@ Android SDK 35、Gradle 8.13、本地 Maven 仓库、签名 keystore）。
 
 ## 底部导航
 
-导航胶囊由宿主 `com.freddy.xmailbox.NavHost` 自建（Jetpack Compose）：
-中间透明（透明度滑杆控制的极淡衬底，拉满为全透）、外描边一圈玻璃
-亮边、选中水滴滑动/按压放大。原先原样复制自
+底部导航是原样复制自
 [Taocrypt/MicMask](https://github.com/Taocrypt/MicMask)（GPL-3.0）的
-`ui2/glass` 组件仍保留在
-`app/src/main/kotlin/com/taocrypt/micmask/ui2/glass/`（源自
-Kyant0/AndroidLiquidGlass，Apache-2.0），但其容器颜色写死为主题
-surfaceContainer 且液态模式对 backdrop 做着色器采样，无法渲染
-「中间透明、只有外描边」的设计（空 backdrop 被渲染成不透明黑），
-故 1.6.26 起不再使用该容器。
+`ui2/glass` FloatingBottomBar 胶囊（源自 Kyant0/AndroidLiquidGlass，
+Apache-2.0），宿主在 `com.freddy.xmailbox.NavHost`。胶囊形状、水滴
+滑动/按压放大不改；只改中间透明：宿主主题把 surfaceContainer 设为
+透明且不给组件 backdrop（空 backdrop 被其着色器采样渲染成不透明黑，
+1.6.25 真机纯黑），中间透出底下页面，玻璃感只在外描边一圈亮边
+（宿主绘制），透明度滑杆控制中间极淡衬底。组件文件有一处最小本地
+修改（文件头已注明）：无 backdrop 时用 graphicsLayer 按原公式补回
+胶囊/水滴按压放大。1.6.26 的宿主自建胶囊已被否决并删除。
 
 ## 2FA 扫码
 

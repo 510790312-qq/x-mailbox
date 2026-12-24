@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-23g",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-34/x-mailbox-windows-setup-v46.exe",
-    "notes": "安卓 1.6.26：导航栏改宿主自建胶囊，中间透明（透明度滑杆控制极淡衬底，拉满全透）、只有外描边一圈玻璃亮边、选中水滴滑动按压放大；去掉 MicMask 容器（其写死深色容器+对空 backdrop 着色器采样渲染成不透明黑，1.6.25 黑色胶囊的根因）。PC 仍 v46。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-35/x-mailbox-windows-setup-v46.exe",
+    "notes": "安卓：导航胶囊恢复 MicMask 的（删除 1.6.26 宿主自建胶囊），只改中间透明——宿主主题 surfaceContainer 透明、不给组件 backdrop 避免着色器把空层渲染成不透明黑，外描边玻璃亮边，透明度滑杆控制中间衬底；水滴滑动/按压放大保留。PC 仍 v46。",
     "size": 13382759,
     "sha256": "168eef59c3125cb3879150306ca41db15b074ba241e9ba8c26920e4341f8d2d7"
   },
   "android": {
-    "version": "1.6.26",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-34/x-mailbox-android-1.6.26.apk",
-    "notes": "安卓 1.6.26：导航栏改宿主自建胶囊，中间透明（透明度滑杆控制极淡衬底，拉满全透）、只有外描边一圈玻璃亮边、选中水滴滑动按压放大；去掉 MicMask 容器（其写死深色容器+对空 backdrop 着色器采样渲染成不透明黑，1.6.25 黑色胶囊的根因）。PC 仍 v46。",
+    "version": "1.6.27",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-35/x-mailbox-android-1.6.27.apk",
+    "notes": "安卓：导航胶囊恢复 MicMask 的（删除 1.6.26 宿主自建胶囊），只改中间透明——宿主主题 surfaceContainer 透明、不给组件 backdrop 避免着色器把空层渲染成不透明黑，外描边玻璃亮边，透明度滑杆控制中间衬底；水滴滑动/按压放大保留。PC 仍 v46。",
     "size": 48121347,
-    "sha256": "d03c4df8d3276015df20f16b32fa534a77106735382e34866662110f50b30188"
+    "sha256": "9a8d460ef53e1bdb190ca25f8170870098410f2f8a79f84976d6fc7443262e26"
   }
 }
