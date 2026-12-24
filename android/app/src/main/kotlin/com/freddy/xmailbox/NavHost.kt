@@ -1,5 +1,7 @@
 package com.freddy.xmailbox
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,8 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +34,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,6 +42,8 @@ import com.freddy.xmailbox.glass.FloatingBottomBar
 import com.freddy.xmailbox.glass.FloatingBottomBarItem
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * Bottom nav hosted the way freddy's bodle-voice (X配音)
@@ -49,8 +58,24 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
  * capsule stays dark glass in both modes so white labels
  * read), and the settings transparency slider mapped
  * through bodle-voice's alphaFromTransparency formula.
- * No snapshot capture, mirroring or edge-extension: the
- * component samples the live page layer itself.
+ *
+ * 1.6.30 flicker fix (freddy: 「导航栏没问题了。就是
+ * 画面闪」): bodle-voice records its native page View
+ * into the backdrop layer every frame; doing the same
+ * with a hardware-accelerated WebView makes the page
+ * itself flicker/blank white, because the WebView's
+ * content lives in its own surface and recording it into
+ * a Compose GraphicsLayer fights its normal drawing.
+ * So the WebView is NOT in the recorded layer here: it
+ * draws to screen normally, and the backdrop layer
+ * behind it holds only the seed colour plus a strip
+ * image of the page area under the nav, refreshed at a
+ * low rate (double-buffered, never mutated while shown).
+ * The capsule/droplet/alpha parameters are exactly
+ * 1.6.29; the only trade-off is the refracted content
+ * under the capsule updates a few times a second
+ * instead of every frame (it is blurred + tinted, and
+ * the page itself no longer flickers).
  */
 object NavState {
     var alphaPercent by mutableIntStateOf(75)
@@ -149,14 +174,84 @@ fun XMailboxRoot(webView: WebView, onSelect: (String) -> Unit) {
         drawRect(surface, style = Fill)
         drawContent()
     }
+    // Strip of the real page under the nav, fed into the
+    // backdrop layer so the capsule lens refracts actual
+    // content. Captured off the WebView at a low rate
+    // into alternating bitmaps; the bitmap currently in
+    // the layer is never redrawn in place.
+    var strip by remember { mutableStateOf<ImageBitmap?>(null) }
+    var stripHeightPx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(webView) {
+        val buffers = arrayOfNulls<Bitmap>(2)
+        var turn = 0
+        while (true) {
+            try {
+                val w = webView.width
+                val h = webView.height
+                if (w > 0 && h > 0) {
+                    // Capsule 64dp + 12dp bottom margin +
+                    // navigation-bar inset + 48dp lens
+                    // sampling padding, with headroom.
+                    val stripH = minOf(h, (180f * webView.resources
+                        .displayMetrics.density).roundToInt())
+                    var bmp = buffers[turn]
+                    if (bmp == null || bmp.width != w ||
+                        bmp.height != stripH) {
+                        bmp = Bitmap.createBitmap(
+                            w, stripH, Bitmap.Config.ARGB_8888)
+                        buffers[turn] = bmp
+                    }
+                    val canvas = Canvas(bmp)
+                    canvas.clipRect(0, 0, w, stripH)
+                    canvas.translate(0f, -(h - stripH).toFloat())
+                    webView.draw(canvas)
+                    stripHeightPx = stripH
+                    strip = bmp.asImageBitmap()
+                    turn = 1 - turn
+                }
+            } catch (_: Exception) {
+                // Capture is best-effort; the seed colour
+                // keeps the capsule from sampling empty.
+            }
+            delay(500)
+        }
+    }
     // No statusBarsPadding here: MainActivity's root View
     // already pads for the status bar; adding it again in
     // Compose double-counted the inset (blank band above
     // the hero poster, 2026-12-23).
     Box(Modifier.fillMaxSize()) {
+        // Backdrop layer only: seed colour (in the
+        // rememberLayerBackdrop onDraw) + strip image at
+        // the bottom, aligned 1:1 with where it was
+        // captured. Sits behind the WebView, invisible
+        // except through the capsule's sampling.
+        Box(
+            Modifier.fillMaxSize().layerBackdrop(backdrop)
+                .drawBehind {
+                    val img = strip
+                    if (img != null && stripHeightPx > 0) {
+                        drawImage(
+                            image = img,
+                            dstOffset = IntOffset(
+                                0,
+                                (size.height - stripHeightPx)
+                                    .roundToInt(),
+                            ),
+                            dstSize = IntSize(
+                                size.width.roundToInt(),
+                                stripHeightPx,
+                            ),
+                        )
+                    }
+                },
+        )
+        // WebView outside the recorded layer: draws to
+        // screen normally, no per-frame recording, no
+        // flicker/blanking.
         AndroidView(
             factory = { webView },
-            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
+            modifier = Modifier.fillMaxSize(),
         )
         FloatingBottomBar(
             modifier = Modifier.align(Alignment.BottomCenter)

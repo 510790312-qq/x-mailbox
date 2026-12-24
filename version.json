@@ -1,16 +1,16 @@
 {
   "windows": {
     "version": "2026-12-23g",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-37/x-mailbox-windows-setup-v46.exe",
-    "notes": "安卓 1.6.29：导航栏参考 X配音（bodle-voice）v1.1.13——复制其 glass FloatingBottomBar 组件与 Kyant backdrop 挂载方式，真实页面 layerBackdrop 记录为 backdrop，组件 lens 边缘折射、中间透出底下内容，透明度滑杆控制 containerAlpha；六个 tab、白字默认/选中主题色不变，不再快照截条模拟透视。PC 仍 v46。",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-38/x-mailbox-windows-setup-v46.exe",
+    "notes": "安卓 1.6.30：导航栏保持 1.6.29（X配音同款液态玻璃）不变，修复画面闪烁/白屏——WebView 不再被逐帧录进导航背景层，页面正常绘制，导航背景只采样栏下条带低频更新。PC 仍 v46。",
     "size": 13382759,
     "sha256": "168eef59c3125cb3879150306ca41db15b074ba241e9ba8c26920e4341f8d2d7"
   },
   "android": {
-    "version": "1.6.29",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-37/x-mailbox-android-1.6.29.apk",
-    "notes": "安卓 1.6.29：导航栏参考 X配音（bodle-voice）v1.1.13——复制其 glass FloatingBottomBar 组件与 Kyant backdrop 挂载方式，真实页面 layerBackdrop 记录为 backdrop，组件 lens 边缘折射、中间透出底下内容，透明度滑杆控制 containerAlpha；六个 tab、白字默认/选中主题色不变，不再快照截条模拟透视。PC 仍 v46。",
+    "version": "1.6.30",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-38/x-mailbox-android-1.6.30.apk",
+    "notes": "安卓 1.6.30：导航栏保持 1.6.29（X配音同款液态玻璃）不变，修复画面闪烁/白屏——WebView 不再被逐帧录进导航背景层，页面正常绘制，导航背景只采样栏下条带低频更新。PC 仍 v46。",
     "size": 47154633,
-    "sha256": "cbf76d222e4b386760994d64aacb31b564a8c0f2c30ab21a696031c993daab49"
+    "sha256": "2d5e9684f77a6dc168a0ffdeab0513b855b9f0140c4986b5bc0e17e652a1a26c"
   }
 }
