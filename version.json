@@ -1,16 +1,16 @@
 {
   "windows": {
-    "version": "2026-12-25c",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-42/x-mailbox-windows-setup-v49.exe",
-    "notes": "QQ刷新修复+瘦身（安卓47.2→31.6MB仅arm64，PC13.4→12.6MB）+点开邮箱显示修复（清旧账号邮件、弹窗内加载/错误提示、最新在前、拉取50封+IMAP批量FETCH加速）+水滴纯白无主题色、胶囊未按压稍亮。跳过1.6.33/v48直接装这版。",
-    "size": 12625739,
-    "sha256": "03f606546c402a5afed8759a65bed3bb142a3bb1e97e0a5c7ad99cbf7cfb4e37"
+    "version": "2026-12-25d",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-43/x-mailbox-windows-setup-v50.exe",
+    "notes": "修复 PC 版账号列表表头悬浮错位：表头不再落到列表中间覆盖账号行，滚动时贴在搜索栏下方。安卓同步前端，导航不变。",
+    "size": 12626789,
+    "sha256": "f225d3995438e736a8524501bed45cafd77c07e8f762dc9ef2b929cfc1491fd1"
   },
   "android": {
-    "version": "1.6.34",
-    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-42/x-mailbox-android-1.6.34.apk",
-    "notes": "QQ刷新修复+瘦身（安卓47.2→31.6MB仅arm64，PC13.4→12.6MB）+点开邮箱显示修复（清旧账号邮件、弹窗内加载/错误提示、最新在前、拉取50封+IMAP批量FETCH加速）+水滴纯白无主题色、胶囊未按压稍亮。跳过1.6.33/v48直接装这版。",
+    "version": "1.6.35",
+    "downloadUrl": "https://github.com/510790312-qq/x-mailbox/releases/download/v2026-12-21-43/x-mailbox-android-1.6.35.apk",
+    "notes": "修复 PC 版账号列表表头悬浮错位：表头不再落到列表中间覆盖账号行，滚动时贴在搜索栏下方。安卓同步前端，导航不变。",
     "size": 31587528,
-    "sha256": "32d6cc05270b4def83dac653aab4432a4311a1bc9202860225403249a528c3f1"
+    "sha256": "3cfa56d8a2abf6814908d512cc1138eb5c0e1e945792e970159a2004c9b56d19"
   }
 }

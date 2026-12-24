@@ -1676,3 +1676,36 @@ body.dark .mail-load-error { color: #ff8a80; }
   color: #fff;
   border-color: var(--leaf);
 }
+
+/* PC sticky table header overlap (freddy screenshot 2026-12-25):
+   .table-scroll { overflow-x: auto } makes it the scroll container
+   for the sticky thead, so `top: var(--sticky-header-height)` was
+   measured from the container's top edge (just under the search
+   bar) instead of the viewport -- the column header row was pushed
+   that far down into the list, with account rows visible above it
+   and rows covered beneath it. Android already had overflow:
+   visible on the wrapper; PC wide layout now matches. The PC
+   topbar is also sticky, so the account header block must stick
+   below it (measured --topbar-height) and the thead below both,
+   flush, with no row peeking above. */
+body:not(.has-bottom-nav) .sticky-account-header {
+  top: var(--topbar-height, 76px) !important;
+}
+body:not(.has-bottom-nav) thead th {
+  top: calc(var(--topbar-height, 76px) +
+    var(--sticky-header-height, 176px)) !important;
+  z-index: 5 !important;
+  background: #f1f6f2 !important;
+}
+body.dark:not(.has-bottom-nav) thead th { background: #101312 !important; }
+@media (min-width: 1024px) {
+  body:not(.has-bottom-nav) .table-scroll { overflow: visible !important; }
+}
+/* Narrow PC window: table keeps its horizontal scroll (min-width
+   900px), but a sticky thead inside that scroll container offsets
+   into the list, so the column header scrolls with the rows
+   instead of covering them. The sticky title/search block above
+   still sticks below the topbar. */
+@media (max-width: 1023px) {
+  body:not(.has-bottom-nav) thead th { position: static !important; }
+}

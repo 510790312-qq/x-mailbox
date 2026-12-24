@@ -78,6 +78,33 @@ test("sticky account header sticks flush to top on Android", async () => {
     /body\.has-bottom-nav \.sticky-account-header \{[^}]*background: var\(--paper-light\) !important;/);
 });
 
+test("PC sticky thead sticks below topbar+search, not into the list", async () => {
+  const css = await fs.readFile(
+    path.resolve("mail_manager/static/styles.css"), "utf8");
+  const js = await fs.readFile(
+    path.resolve("mail_manager/static/js/app.js"), "utf8");
+  // overflow-x:auto on .table-scroll made it the thead's scroll
+  // container, pushing the header row into the middle of the list
+  // (freddy PC screenshot 2026-12-25). Wide PC must be visible,
+  // like Android already was.
+  expect(css).toMatch(
+    /@media \(min-width: 1024px\) \{\s*body:not\(\.has-bottom-nav\) \.table-scroll \{ overflow: visible !important; \}/);
+  // Sticky topbar occupies the viewport top on PC: the account
+  // header block sticks below it and the thead flush below both,
+  // opaque, so no rows show above or are covered by the header.
+  expect(css).toMatch(
+    /body:not\(\.has-bottom-nav\) \.sticky-account-header \{\s*top: var\(--topbar-height, 76px\) !important;/);
+  expect(css).toMatch(
+    /body:not\(\.has-bottom-nav\) thead th \{[^}]*top: calc\(var\(--topbar-height, 76px\) \+\s*var\(--sticky-header-height, 176px\)\) !important;[^}]*z-index: 5 !important;[^}]*background: #f1f6f2 !important;/);
+  // Narrow PC keeps horizontal table scroll; thead must not stick
+  // inside that container and cover rows.
+  expect(css).toMatch(
+    /@media \(max-width: 1023px\) \{\s*body:not\(\.has-bottom-nav\) thead th \{ position: static !important; \}/);
+  // Topbar height is measured at runtime, not estimated.
+  expect(js).toContain('"--topbar-height"');
+  expect(js).toContain('".topbar", ".sticky-account-header"');
+});
+
 test("account columns: code/actions fit content, email shrinks", async () => {
   const css = await fs.readFile(
     path.resolve("mail_manager/static/styles.css"), "utf8");

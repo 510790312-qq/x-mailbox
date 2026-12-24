@@ -2003,6 +2003,9 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   });
 
   const syncStickyOffset = () => {
+    const topbar = doc.querySelector(".topbar");
+    doc.documentElement?.style.setProperty(
+      "--topbar-height", `${topbar?.offsetHeight || 0}px`);
     const heading = doc.querySelector(".panel-heading");
     const filter = doc.querySelector(".filter-row");
     if (heading) {
@@ -2018,8 +2021,8 @@ export function bootstrap(doc = document, api = new ApiClient()) {
   globalThis.addEventListener?.("resize", syncStickyOffset);
   if (typeof ResizeObserver !== "undefined") {
     const stickyObserver = new ResizeObserver(syncStickyOffset);
-    for (const selector of [".sticky-account-header", ".panel-heading",
-                            ".filter-row"]) {
+    for (const selector of [".topbar", ".sticky-account-header",
+                            ".panel-heading", ".filter-row"]) {
       const element = doc.querySelector(selector);
       if (element) stickyObserver.observe(element);
     }
